@@ -57,7 +57,7 @@
   ".json": {
     "server": "jsonls",
     "command": "npx",
-    "args": ["-y", "-p", "vscode-langservers-extracted@4.10.0", "vscode-json-languageserver", "--stdio"],
+    "args": ["-y", "-p", "vscode-langservers-extracted@4.10.0", "vscode-json-language-server", "--stdio"],
     "extensionToLanguage": { ".json": "json", ".jsonc": "jsonc" },
     "startupTimeout": 60000
   },
@@ -65,7 +65,7 @@
   ".css": {
     "server": "cssls",
     "command": "npx",
-    "args": ["-y", "-p", "vscode-langservers-extracted@4.10.0", "vscode-css-languageserver", "--stdio"],
+    "args": ["-y", "-p", "vscode-langservers-extracted@4.10.0", "vscode-css-language-server", "--stdio"],
     "extensionToLanguage": { ".css": "css", ".scss": "scss", ".less": "less" },
     "startupTimeout": 60000
   },
@@ -74,7 +74,7 @@
   ".html": {
     "server": "htmlls",
     "command": "npx",
-    "args": ["-y", "-p", "vscode-langservers-extracted@4.10.0", "vscode-html-languageserver", "--stdio"],
+    "args": ["-y", "-p", "vscode-langservers-extracted@4.10.0", "vscode-html-language-server", "--stdio"],
     "extensionToLanguage": { ".html": "html" },
     "startupTimeout": 60000
   },
