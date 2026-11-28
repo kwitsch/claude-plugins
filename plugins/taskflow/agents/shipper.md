@@ -38,7 +38,7 @@ PR/MR body (never the body text itself), and the resolved absolute path to
      — exists → `glab mr update <iid> --title <title> --description "$(cat <bodyPath>)"`.
      None → `glab mr create --target-branch <base> --title <title> --description "$(cat <bodyPath>)" --yes`.
 5. Ensure the PR/MR is mergeable before CI monitoring. Run
-   `bash <resolved bin path> <platform> <branch> <base> <pr-id>` where
+   `node "<resolved bin path>" <platform> <branch> <base> <pr-id>` where
    `<pr-id>` is the PR number (GitHub) or MR iid (GitLab) resolved in step 4
    (capture it from the create/update output). The script reads the platform
    merge-state (GitHub `mergeStateStatus`, GitLab `detailed_merge_status`),

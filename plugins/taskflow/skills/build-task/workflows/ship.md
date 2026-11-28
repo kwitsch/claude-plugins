@@ -84,7 +84,7 @@ committed either way.
   the review file carries size, level, review commits and summary);
   the body goes to `PR_BODY_PATH` with the Write tool (one retry).
 - `shipper` (`haiku`) pushes (NEVER force), creates-or-updates the PR/MR
-  idempotently, then runs `bin/ship-ensure-mergeable.mjs` to ensure it is
+  idempotently, then runs `node "<PLUGIN_ROOT>/bin/ship-ensure-mergeable.mjs"` to ensure it is
   mergeable before ci-monitor runs (auto-updates a `behind` branch via the
   platform API; auto-resolves conflicts with a `git merge -X ours`, non-force,
   bailing to `blocked` on conflicts `-X ours` cannot cleanly resolve),

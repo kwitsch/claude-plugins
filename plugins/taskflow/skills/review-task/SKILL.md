@@ -145,19 +145,32 @@ line after the `meta` block — `const args = { … }` as a JSON object literal 
 and send the whole text via the `script` parameter, without the tool-level
 `args` parameter; use the same fallback for the step-10 run.
 
-- `status: "error"` → skip steps 9-11 and go to step 12. The report states
-  `review-task: <stage>: <error>`, the commits so far and the output of
-  `git status --porcelain` as dirty paths. The final check does not run, so
-  a reviewer's stray edits are never committed.
+Every return of this call, whatever its `status`, goes through step 8a first.
+
+- `status: "error"` → run step 8a, then skip steps 9-11 and go to step 12.
+  The report states `review-task: <stage>: <error>`, the commits so far and
+  the output of `git status --porcelain` as dirty paths. The final check does
+  not run, so a reviewer's stray edits are never committed.
 - `status: "complete"` → keep `simplify`, `reviews`, `organize`, `fix`,
   `specFindings` and `simplifySpecConflict` for steps 9-12.
+
+## 8a. Re-attach
+
+Right after the workflow return of step 8, on every status, before step 9
+and before any error report: run `git branch --show-current`. When it prints
+nothing (detached HEAD), run `git rev-parse HEAD` and
+`git rev-parse --verify refs/heads/<BRANCH_NAME>`: only when both are equal (and not empty) run
+`git switch <BRANCH_NAME>` (never with `-f`; the only checkout this skill may
+run). In every other state change nothing here: step 11 refuses the commit.
 
 ## 9. Spec decisions
 
 Only when the return has a `simplifySpecConflict` or a non-empty
 `specFindings`. `--headless` is forwarded to every decide call.
 
-- **Simplify commit.** One decide call with `content` = [the
+- **Simplify commit.** Before any revert run `git branch --show-current`; when
+  it differs from `BRANCH_NAME`, skip the revert, report that in step 12 and
+  keep the simplify commit. Otherwise one decide call with `content` = [the
   `<hash> <subject>` of `simplifySpecConflict.commit`, its `decision`, its
   `reason`] and the question
   `{"id": "simplify-<short hash>", "question": "The simplify commit reverses a spec decision. Keep it or revert it?", "options": ["Keep", "Revert with git revert"]}`.
@@ -183,13 +196,26 @@ Only when the return has a `simplifySpecConflict` or a non-empty
 returned them. Pass `args` as an object, never as a string built by
 concatenation (that yields `[object Object]`).
 
-- `status: "error"` → report `review-task: <stage>: <error>`, list every
-  chosen finding as unresolved, and still run step 11.
+Every return of this call, whatever its `status`, goes through step 10a first.
+
+- `status: "error"` → run step 10a, then report `review-task: <stage>: <error>`,
+  list every chosen finding as unresolved, and still run step 11.
 - `status: "complete"` → keep its `fix` for the report.
+
+## 10a. Re-attach
+
+Only when step 10 ran the workflow. Right after its return, on every status,
+before step 11: repeat the check of step 8a.
 
 ## 11. Final check
 
-`git status --porcelain` must be empty. Otherwise `git add -A`, then
+Run `git branch --show-current`; the output must equal `BRANCH_NAME` from
+step 2. Otherwise make no commit and never reset, stash or check out anything:
+report `review-task: HEAD is on <the output, or detached at <git rev-parse
+--short HEAD>>, not <BRANCH_NAME>; nothing was committed or discarded`, list
+the paths of `git status --porcelain` as dirty, and go to step 12.
+
+On the branch: `git status --porcelain` must be empty. Otherwise `git add -A`, then
 `git commit -m "Apply leftover review changes"`. Still not empty → list
 the dirty paths in the report.
 
@@ -199,7 +225,7 @@ The last message of the skill, plain text:
 
 - the `Size:`, `Review level:` and `Environment:` lines, plus the
   get-environment note from step 7 if there is one;
-- `git log --oneline <START>..HEAD`: every commit this run made;
+- `git log --oneline <START>..<BRANCH_NAME>`: every commit this run made;
 - one paragraph per stage: Simplify (what it changed, or why it failed),
   Review (each entry of `reviews` with its status, reason and finding
   count), Organize (`total`, `merged`, `dismissed`, `fixable`, `spec`), Fix

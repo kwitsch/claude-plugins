@@ -7,7 +7,6 @@ description: >-
   flags) — so the current session does not have to stay and babysit the run. Use to hand off
   a full design-and-delivery task and keep working. Self-contained: depends on no other plugin.
 argument-hint: "[--model=<model>] [--effort=<effort>] [task-description]"
-arguments: task_description
 allowed-tools: ["Bash", "AskUserQuestion"]
 disable-model-invocation: true
 ---
@@ -32,12 +31,13 @@ the branch first is still required so that name is already the pretty `feature/<
 build-task now trusts verbatim. This skill's own Bash calls still never touch `git` —
 that first action runs inside the new session, not here.
 
-`$task_description` may optionally start with `--model=<model>` and/or `--effort=<effort>`
-(any order, whitespace-separated) — parse and strip these before anything else; default
-`model` to `sonnet` and `effort` to `xhigh` when either is not given. Whatever remains
-(trimmed) is the actual task text. If that task text is empty after trimming, ask via
-`AskUserQuestion` (2-3 illustrative example task descriptions as options; the real one
-arrives via "Other") before doing anything else. Never guess a task.
+Parse the flags from `$ARGUMENTS` (the full command text): it may optionally start with
+`--model=<model>` and/or `--effort=<effort>` (any order, whitespace-separated) — parse and
+strip these before anything else; default `model` to `sonnet` and `effort` to `xhigh` when
+either is not given. Whatever remains (trimmed) is the actual task text. If that task text
+is empty after trimming, ask via `AskUserQuestion` (2-3 illustrative example task
+descriptions as options; the real one arrives via "Other") before doing anything else.
+Never guess a task.
 
 ## Steps
 
@@ -89,7 +89,7 @@ arrives via "Other") before doing anything else. Never guess a task.
      git checkout -b "feature/<same-3-6-word-english-slug-as-above>"
    Then invoke:
    /taskflow:build-task --skip-branch-check <the literal, verbatim task text goes here — the actual task after
-   stripping any --model=/--effort= prefix, not the raw string "$task_description" —
+   stripping any --model=/--effort= prefix, not the raw command text with its flags —
    substituted by you when you write this command, exactly as given>
    DISPATCH_TASK_PROMPT_EOF
    )"
@@ -101,8 +101,8 @@ arrives via "Other") before doing anything else. Never guess a task.
    so two same-second dispatches of the same task still get distinct names. The prompt is
    read back with direct command substitution — no temp file, so a dispatch that fails
    under `set -e` leaves nothing on disk to leak. The payload's actual task instruction is
-   exactly `/taskflow:build-task --skip-branch-check <task text>`: that skill binds the whole
-   remainder of the line (after the flag) to its own task-description argument verbatim, and —
+   exactly `/taskflow:build-task --skip-branch-check <task text>`: that skill takes what
+   remains of the line, after its own leading flags, as its task text, and —
    because `--skip-branch-check` is passed — skips its own step 1 branch check entirely,
    trusting the `feature/<slug>` branch this skill just cut rather than re-deriving or
    comparing it. On failure (name collision, invalid `--model`/`--effort` value,

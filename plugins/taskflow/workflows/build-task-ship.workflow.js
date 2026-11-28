@@ -245,7 +245,7 @@ if (!prText) {
       + prText.bodyPath
       + "\n"
       + "Mergeability script (absolute path): "
-      + (PLUGIN_ROOT ? PLUGIN_ROOT + "/bin/ship-ensure-mergeable.mjs" : "(none — skip the mergeability step and report mergeState 'unknown')")
+      + (PLUGIN_ROOT ? PLUGIN_ROOT + "/bin/ship-ensure-mergeable.mjs (a Node file: run it with node, never bash)" : "(none — skip the mergeability step and report mergeState 'unknown')")
       + "\n"
       + "Structured output only.",
     { label: "ship", phase: "Ship", schema: SHIP_RESULT, model: MODELS.shipper, agentType: "taskflow:shipper" },

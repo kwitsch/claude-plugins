@@ -8,13 +8,12 @@ description: >-
   and plan steps, conflicts and unresolved blocking findings, via the
   decide skill (AskUserQuestion, or with --headless the advisor or a decider agent).
 argument-hint: "[--skip-branch-check] [--headless] [task-description]"
-arguments: task_description
 allowed-tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash", "Workflow", "AskUserQuestion", "ToolSearch", "EnterWorktree", "Skill", "Agent"]
 ---
 
 # build-task
 
-Runs the feature-development pipeline (Design → Spec → Plan → Implement → Review → Ship) for `$task_description`, with the heavy phases
+Runs the feature-development pipeline (Design → Spec → Plan → Implement → Review → Ship) for the task text, with the heavy phases
 executed by Workflow scripts. All five are single-purpose scripts shipped in
 the plugin's root `workflows/` directory and run by name as
 `taskflow:build-task-<name>`: the design pipeline — design (explore, size and
@@ -62,8 +61,8 @@ required output.
 
 `$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless` (bare
 boolean flags, no value, either order) — parse and strip both before
-anything else; whatever remains (trimmed) is the actual task text used
-everywhere `$task_description` is referenced below. `--skip-branch-check`
+anything else; whatever remains (trimmed) is the actual task text, used
+everywhere the task text is referenced below. `--skip-branch-check`
 makes step 1 trust the
 already-checked-out work branch and skip its clean-tree check and worktree creation
 (see step 1). Callers that have already established the correct, clean work
@@ -118,7 +117,7 @@ Every pipeline file is session-only, never a repository file:
   phase needs these files.
 - **`<slug>`:** the work-branch name without its `<type>/` prefix when a work
   branch is already checked out; otherwise kebab-case from
-  `$task_description`, ≤40 chars (then also names the worktree directory and
+  the task text, ≤40 chars (then also names the worktree directory and
   its `feature/<slug>` branch, step 1). design-task derives the same slug with
   the same rule.
 - **Files:** `explore-<slug>.md` (`EXPLORE_PATH`) and `draft-<slug>.md`
@@ -133,7 +132,7 @@ Every pipeline file is session-only, never a repository file:
   `DRAFT_PATH`).
   The pipeline files `explore-`/`draft-`/`spec-`/`plan-<slug>.md` and
   `implement-`/`review-<slug>.json` are always English, regardless of
-  `$task_description`'s language (every agent's final-message rule plus the
+  the task text's language (every agent's final-message rule plus the
   designer/spec-writer/planner rules) — they are read only by other agents
   in the pipeline, never shown to the user directly; `pr-body-<slug>.md`
   follows the repo's documentation language because it is human-facing. The skill never Reads these files,
@@ -236,7 +235,8 @@ Every pipeline file is session-only, never a repository file:
       itself for its own script.
    2. **design-task.** Invoke
       `Skill(skill: "taskflow:design-task", args: "<task text>")` with
-      `$task_description` as the task text, with `--headless` prepended to `args` when this run got
+      the task text (what remains after the flags, not the flags themselves) as `<task text>`,
+      with `--headless` prepended to `args` when this run got
       `--headless`, and follow it to its last line. design-task explores,
       sizes, writes and reviews the design, routes its own decisions through
       decide and runs the intent acceptance; that acceptance is the
@@ -286,8 +286,9 @@ Every pipeline file is session-only, never a repository file:
       commits each stage's edits and prints `Size:`, the line
       `Review level: <level> (size <X>)` (it owns the size → level table) and
       an `Environment:` line. review-task stopped on an error (branch guard,
-      commit failure, a workflow error), or its report says the code-review
-      job failed → surface its message and stop (no Ship). Then Write `REVIEW_PATH`
+      commit failure, a workflow error), refused with `review-task: HEAD is on
+      ..., not <BRANCH_NAME>` (HEAD off the work branch), or its report says the code-review
+      job failed → surface its message and stop (no `REVIEW_PATH`, no Ship). Then Write `REVIEW_PATH`
       (English) with the Write tool:
       `{"size": "<SIZE>", "level": "<level>", "commits": ["<hash> <subject>", ...], "summary": "<stage summary from the report, incl. unresolved findings and the spec decisions>"}`
       — `commits` from the report's `git log --oneline` list. When
@@ -295,7 +296,7 @@ Every pipeline file is session-only, never a repository file:
       `"level": "none"`, `"commits": []` and that sentence as `summary`.
       Keep the `Review level:` line, the commits and the summary for step 5.
    4. **Ship.** Skip this sub-step when the user asked not to open a PR/MR
-      (`$task_description` or a later message says so) — there is no ship arg
+      (the task text or a later message says so) — there is no ship arg
       for it; step 5 then reports "PR/MR skipped at the user's request".
       Otherwise run the ship script with args
       `{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}`.

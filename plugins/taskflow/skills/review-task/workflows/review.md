@@ -21,7 +21,12 @@ JSON object literal — and submit the whole text via the Workflow tool's
 
 Agents: the review, organize, spec-check and rereview jobs run as
 `taskflow:branch-reviewer` (read-only); the simplify job and the fixer are
-inline prompts with all tools.
+inline prompts with all tools. The code-review job runs without a schema: it
+answers one JSON object that the script parses fail-closed and dispatches once
+more unless the first answer is a parsed `ok` (unparsable, completion-only or
+`failed`); the second answer is final. The other jobs keep their schemas. The
+simplify and ponytail jobs count a skill that returns only a completion message
+(such as "Skill execution completed") as failed.
 
 ## Parameters (`args` object)
 
@@ -50,12 +55,12 @@ one of `critical`, `major`, `minor`, `trivial`.
 
 ## Stages
 
-| Stage      | Mode                                     | What it does                                                                                                                                                                                                                                                                        |
-| :--------- | :--------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Simplify` | full                                     | One inline job runs the bundled `simplify` skill and commits `Simplify branch changes`. `failed` is recorded; the run goes on                                                                                                                                                       |
-| `Review`   | full                                     | Read-only jobs in parallel: `code-review` at `LEVEL` (always), `ponytail-review` (`ENV.ponytail`), `coderabbit` (`ENV.coderabbit`; a rate limit, allowance or auth refusal is `skipped`). Findings only, no fixes, no credits                                                       |
-| `Organize` | full, and the new findings of a rereview | Checks the tree is clean, merges duplicates, verifies, rates severity, dismisses false positives and findings outside the diff. With `SPEC_PATH`: spec-check jobs of 8 findings each, the first also checks the simplify commit; a failed job counts its findings as spec conflicts |
-| `Fix`      | both                                     | At most 2 rounds of fixer (commit `Apply review fixes`) and rereview of `git diff <pre>..HEAD`. Leftovers go to `unresolved`                                                                                                                                                        |
+| Stage      | Mode                                     | What it does                                                                                                                                                                                                                                                                                                                                                                                                               |
+| :--------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Simplify` | full                                     | One inline job runs the bundled `simplify` skill and commits `Simplify branch changes`. `failed` is recorded; the run goes on                                                                                                                                                                                                                                                                                              |
+| `Review`   | full                                     | Read-only jobs in parallel: `code-review` at `LEVEL` (always; first answer not `ok`: one re-dispatch), `ponytail-review` (`ENV.ponytail`), `coderabbit` (`ENV.coderabbit`; a rate limit, allowance or auth refusal is `skipped`). Findings only, no fixes, no credits                                                                                                                                                      |
+| `Organize` | full, and the new findings of a rereview | Checks the tree is clean; reports the branch and the HEAD and `BRANCH` commits (a different branch or a detached HEAD away from the `BRANCH` tip stops the run); merges duplicates, verifies, rates severity, dismisses false positives and findings outside the diff. With `SPEC_PATH`: spec-check jobs of 8 findings each, the first also checks the simplify commit; a failed job counts its findings as spec conflicts |
+| `Fix`      | both                                     | At most 2 rounds of fixer (commit `Apply review fixes`; it re-attaches HEAD only when it is detached at the `BRANCH` tip, and edits and commits nothing when HEAD is not on `BRANCH`) and rereview of `git diff <pre>..HEAD`. Leftovers go to `unresolved`                                                                                                                                                                 |
 
 ## Result (exit contract)
 
@@ -78,17 +83,20 @@ In `fix` mode a spec conflict that a rereview finds goes to `fix.unresolved`
 
 ### `status: 'error'`
 
-| `stage`    | Meaning                                                                                                                              | Action                                                          |
-| :--------- | :----------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- |
-| `args`     | Invocation malformed, or `args global is undefined`                                                                                  | Fallback for `args global is undefined`; otherwise fix the call |
-| `review`   | The code-review job failed or returned null twice, or a job left the working tree dirty (`error` lists the paths; nothing discarded) | Report it with the dirty paths; no final-check commit           |
-| `organize` | The organize job returned null twice                                                                                                 | Report it                                                       |
+| `stage`    | Meaning                                                                                                                                                                                                                                                                                                     | Action                                                          |
+| :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- |
+| `args`     | Invocation malformed, or `args global is undefined`                                                                                                                                                                                                                                                         | Fallback for `args global is undefined`; otherwise fix the call |
+| `review`   | The code-review job reported `failed` or returned no parsable report after its one re-dispatch, or a job left the working tree dirty (`error` lists the paths; nothing discarded), or HEAD is no longer on `BRANCH` and not detached at its tip (`error` names where it is; nothing discarded or committed) | Report it with the dirty paths; no final-check commit           |
+| `organize` | The organize job returned null twice                                                                                                                                                                                                                                                                        | Report it                                                       |
 
 ## Behavior notes
 
 - The script writes no files, reads no clock and uses no randomness;
-  commits are its only side effect, never a reset, stash or checkout.
-- A null result is retried once for the read-only jobs only. The simplify
+  commits are its only side effect, never a reset, stash or checkout
+  (one exception: `git switch BRANCH` when HEAD is detached at the `BRANCH` tip, fixer only).
+- HEAD detached at the `BRANCH` tip is re-attached with `git switch BRANCH` by the fixer and by the skill's re-attach steps (8a, 10a) after each workflow return; any other moved HEAD is reported, not repaired; the final check (step 11) refuses to commit off the branch.
+- A null result is retried once for the read-only jobs only (code-review: see
+  Agents). The simplify
   job and the fixer commit, so a retry would find the first attempt's commit
   in place and report nothing to commit: they are not retried, and a null
   result is recorded as `failed` (simplify) or as unresolved findings (fixer).
@@ -98,4 +106,5 @@ In `fix` mode a spec conflict that a rereview finds goes to `fix.unresolved`
   job's stray edit. The fixer's `git add -A` commit takes them along.
 - Models: `MODELS` in the script (simplifier, ponytail job, spec checker and
   fixer on `sonnet`; code reviewer, organizer and rereviewer on `opus`; the
-  coderabbit job on `haiku`).
+  coderabbit job on `haiku`). The code-review job's re-dispatch uses the same
+  model (`MODELS.codeReviewer`), agent and level; no new parameter.
