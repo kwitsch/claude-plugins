@@ -3,7 +3,9 @@
 //
 //   Scout → 1..N read-only explorers (one per lens) → (graphmind path only) one
 //   project-memory recall → the explore-scribe agent writes the reports, each
-//   between a lens header and footer, to EXPLORE_PATH and reads them back →
+//   between a lens header and footer, to EXPLORE_PATH and checks them with
+//   mcp__taskflow__check-file (a full read-back only when the tool is missing
+//   or fails) →
 //   one size agent (size-task tool, own reasoning as fallback) → the designer
 //   writes the draft to DRAFT_PATH → review gate → at most one revision round
 //   → recheck.
@@ -98,7 +100,7 @@ for (const [k, v] of [["EXPLORE_PATH", EXPLORE_PATH], ["DRAFT_PATH", DRAFT_PATH]
   if (typeof v !== "string" || !v.startsWith("/")) return { status: "error", stage: "args", error: k + " must be an absolute path" };
 }
 // Availability is decided once in design-task/SKILL.md and threaded in (see
-// .claude/rules/script-authoring.md §4). Accept the "true" string too — args
+// taskflow/.claude/rules/workflows.md, "Conditional graphmind path"). Accept the "true" string too — args
 // can arrive JSON-string-encoded. A set flag with no absolute REPO_PATH fails
 // loud (an empty project would make graphmind answer from the checkout its MCP
 // server started in — silent wrong-branch results in a worktree).
@@ -313,6 +315,8 @@ Do not design anything. Structured output only.`;
     ? scout.subsystems
       .filter((s) => s && typeof s.name === "string" && s.name.trim() !== "")
       .map((s) => ({ ...s, name: s.name.replace(/[\r\n]+/g, " ").replace(/\|/g, "/").replace(/^#+\s*/, "").trim() }))
+      // check-file cuts reported lens names to 200 code points; cut here so the expected names match
+      .map((s) => ({ ...s, name: Array.from(s.name).slice(0, 200).join("").trim() }))
       .filter((s) => s.name !== "")
       .filter((s) => {
         const key = s.name.toLowerCase();
@@ -354,12 +358,13 @@ Do not design anything. Structured output only.`;
   const lenses = lensEntries.map(([name, body]) => lensBlock(name, body));
 
   // SCRIBE  (the script has no FS access, and the skill must never hold the
-  //          exploration text: the explore-scribe agent writes and reads back)
+  //          exploration text: the explore-scribe agent writes, then reports the
+  //          check-file lens names, a read-back only when the tool is missing or fails)
   phase("Scribe");
   const scribeText = `# Exploration reports\n\n${lenses.join("\n\n")}`;
-  const scribePrompt = `Write the text between the BEGIN/END markers below to ${EXPLORE_PATH} (create/overwrite), byte for byte — no edits, no summary, markers excluded — then Read the file back and report its lens headers and footers.\n<<<BEGIN>>>\n${scribeText}\n<<<END>>>`;
-  // Compares the scribe's read-back report, not the script's own text: only the
-  // written file can show a truncated or altered write.
+  const scribePrompt = `Write the text between the BEGIN/END markers below to ${EXPLORE_PATH} (create/overwrite), byte for byte — no edits, no summary, markers excluded — then check it with mcp__taskflow__check-file (lenses: true) and report its lens headers and footers as the tool answers them.\n<<<BEGIN>>>\n${scribeText}\n<<<END>>>`;
+  // Compares the scribe's check-file report (read-back on the fallback), not the
+  // script's own text: only the written file can show a truncated or altered write.
   const lensProblems = (w) => {
     if (!w || w.status !== "written") return ["not written" + (w && w.detail ? " (" + w.detail + ")" : "")];
     const headers = Array.isArray(w.lensHeaders) ? w.lensHeaders.map((h) => String(h).trim()) : [];
@@ -377,11 +382,11 @@ Do not design anything. Structured output only.`;
   let written = await agent(scribePrompt, scribeOpts);
   let problems = lensProblems(written);
   if (problems.length) {
-    // A file that was written is only re-read; a failed write is written again.
+    // A file that was written is only re-checked; a failed write is written again.
     const rewrite = !written || written.status !== "written";
     const followUp = rewrite
       ? scribePrompt + "\nRetry: the file may already exist from an earlier attempt; Read it first, then overwrite it."
-      : `Do not write anything. Read ${EXPLORE_PATH} in full (offset/limit chunks until its end) and report its lens headers and footers.`;
+      : `Do not write anything. Check ${EXPLORE_PATH} with mcp__taskflow__check-file (lenses: true) and report its lens headers and footers as the tool answers them; only if the tool has no schema or the call is denied or errors, Read it in full (offset/limit chunks until its end) and report them.`;
     written = await agent(followUp, { ...scribeOpts, label: "scribe:retry" });
     problems = lensProblems(written);
   }

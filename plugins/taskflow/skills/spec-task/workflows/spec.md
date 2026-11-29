@@ -1,6 +1,6 @@
 # build-task spec script — usage reference
 
-Design pipeline, phase 3 of 3: Write spec → Spec review → at most one fix
+Design pipeline, phase 2 of 2: Write spec → Spec review → at most one fix
 round → recheck. Turns the decision-complete draft into the spec file the
 plan script consumes. Run by the `spec-task` skill, which owns this reference.
 

@@ -24,9 +24,9 @@
 //   BRANCH_NAME    — current work branch (`git branch --show-current`)
 //   BASE_BRANCH    — branch the work branch was cut from (default 'main')
 //   PLUGIN_ROOT    — absolute plugin root (build-task passes its substituted
-//                    plugin root); used to build the ship-ensure-mergeable.mjs
-//                    path handed to shipper. Absent → shipper skips
-//                    remediation and reports mergeState 'unknown'.
+//                    plugin root); used to build the bin/ship-pr.mjs path
+//                    handed to shipper. Empty or unresolved → ship 'blocked'
+//                    before the shipper runs (nothing is pushed).
 //
 // Invocation contract:
 //   - PRIMARY: the plugin workflow `build-task-ship` (by name, namespaced by the plugin, args)
@@ -87,7 +87,7 @@ for (const [k, v] of [["SPEC_PATH", SPEC_PATH], ["PLAN_PATH", PLAN_PATH], ["IMPL
 const PLUGIN_ROOT = A.PLUGIN_ROOT && !A.PLUGIN_ROOT.includes("${") ? A.PLUGIN_ROOT : "";
 
 // Tool availability is detected once in build-task/SKILL.md and threaded in
-// (.claude/rules/script-authoring.md §4); a hint is appended only when it was found.
+// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); a hint is appended only when it was found.
 const REPO = typeof A.REPO_PATH === "string" ? A.REPO_PATH.trim() : "";
 const wantGraphmind = A.GRAPHMIND_AVAILABLE === true || A.GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
@@ -96,16 +96,24 @@ if (wantGraphmind && !USE_GRAPHMIND) {
 }
 const USE_JEV = A.JEV_AVAILABLE === true || A.JEV_AVAILABLE === "true";
 const jevHint = USE_JEV
-  ? ` Hint: jev-api is available. To sort a failing job into flaky/infra, code-caused or base-broken, load it with ToolSearch(query: "select:mcp__jev-api__request") and call mcp__jev-api__request with state = the failure log excerpt and questions = [{"type": "choice", "instructions": "What caused this failing job?", "criteria": {"flaky-infra": "transient or infrastructure failure, a rerun may pass", "code-caused": "the branch's change breaks it", "base-broken": "already red on the base branch"}}]. The result is an array; use the choice of its first element only when confidence >= 0.6; otherwise decide yourself.`
+  ? ` Hint: jev-api is available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: "select:mcp__jev-api__request") and call mcp__jev-api__request once per failing job with state = the job's failure log excerpt and questions = [{"type": "choice", "instructions": "What caused this failing job?", "criteria": {"flaky-infra": "transient or infrastructure failure, a rerun may pass", "code-caused": "the branch's change breaks it"}}]. The result is an array; read its first element: type "choice", choice and probabilities[choice] (confidence is a different, lower number: never use it). When it answers, set the job's cause to the choice and causeProbability to probabilities[choice], whatever its size. Set these two fields only from jev-api's answer, never from your own judgment; when jev-api is unavailable, fails or answers something else, omit both fields.`
   : "";
 const gmHint = (purpose, project) =>
   USE_GRAPHMIND
     ? `\n\nHint: graphmind indexes this repository. Optionally load its tools with ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps") and use them ${purpose} rather than broad Grep/Read; pass project: ${project} on every call. Fall back to Read/Grep when a call errors or returns nothing.`
     : "";
 
+// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists (design/jev-hints.md).
+const RERUN_MIN_PROBABILITY = 0.7;
+// True when no rerun was tried and every failed job was rated flaky-infra with a numeric probability in [RERUN_MIN_PROBABILITY, 1]; anything else is no signal.
+function rerunSignal(failedJobs, rerunTried) {
+  return !rerunTried && Array.isArray(failedJobs) && failedJobs.length > 0
+    && failedJobs.every((j) => j !== null && typeof j === "object" && j.cause === "flaky-infra" && typeof j.causeProbability === "number" && j.causeProbability >= RERUN_MIN_PROBABILITY && j.causeProbability <= 1);
+}
+
 const MODELS = {
   prAuthor: "haiku", // faithful writing from structured inputs + repo template
-  shipper: "haiku", // pure git/gh/glab procedure (merger analogue)
+  shipper: "haiku", // writes the title file, runs bin/ship-pr.mjs once
   ciMonitor: "haiku", // bounded poll + classification, read-only
   ciFixer: "sonnet", // diagnose + fix: judgment/coding, CI as the only safety net
 };
@@ -125,6 +133,7 @@ const FILES_CHECK = {
   required: ["ok"],
   properties: { ok: { type: "boolean" }, detail: { type: "string" } },
 };
+// platform is required for created/updated: enforced after the call (no conditional schema).
 const SHIP_RESULT = {
   type: "object",
   required: ["status"],
@@ -146,7 +155,7 @@ const CI_RESULT = {
       items: {
         type: "object",
         required: ["name"],
-        properties: { name: { type: "string" }, reason: { type: "string" }, logExcerpt: { type: "string" }, rerunId: { type: "string" } },
+        properties: { name: { type: "string" }, reason: { type: "string" }, logExcerpt: { type: "string" }, rerunId: { type: "string" }, cause: { enum: ["flaky-infra", "code-caused"] }, causeProbability: { type: "number" } },
       },
     },
     detail: { type: "string" },
@@ -180,9 +189,10 @@ const RESULT_FILES = "Pipeline result files (faithful source of truth — Read b
   + " (size, level, review commits, summary)";
 const CONTEXT_FILES = "Spec (context): " + SPEC_PATH + " — Plan (context): " + PLAN_PATH;
 // Fail closed: a missing or empty result file would silently drop open items from the PR/MR body.
+// The check-file answer is final; `test -s` only when the tool has no schema or the call fails.
 const filesCheck = await agent(
   NO_NARRATION
-    + "\n\nFor each absolute path below run `test -s \"<path>\"` with the Bash tool. Return ok=true only when every file exists and is non-empty, else ok=false with the failing paths in detail. Do not read or change anything.\n"
+    + "\n\nLoad the tool with ToolSearch(query: \"select:mcp__taskflow__check-file\"). For each absolute path below call mcp__taskflow__check-file with that path: the file passes only when its answer has exists true and bytes > 0; an answer is final (exists false or bytes 0 fails the file, never re-check it). Only if ToolSearch returns no schema for the tool, or the call for a path is denied or errors, run `test -s \"<path>\"` with the Bash tool for that path instead. Return ok=true only when every file passes, else ok=false with the failing paths in detail. Do not read or change anything.\n"
     + IMPLEMENT_PATH
     + "\n"
     + REVIEW_PATH
@@ -230,30 +240,33 @@ if (prText === null && filesOk) {
 
 if (!prText) {
   ship = { status: "blocked", detail: filesOk ? "pr-author returned null twice" : "implement/review result file missing or empty" + (filesCheck && filesCheck.detail ? ": " + filesCheck.detail : "") };
+} else if (!PLUGIN_ROOT) {
+  ship = { status: "blocked", detail: "PLUGIN_ROOT is empty or unresolved, so bin/ship-pr.mjs cannot be located; nothing was pushed. Re-run build-task so it passes the plugin root (PR/MR body kept at " + prText.bodyPath + ")" };
 } else {
   const created = await agent(
     "Ship branch "
       + BRANCH_NAME
       + " to base "
       + BASE_BRANCH
-      + " (procedure, platform\n"
-      + "detection, create-or-update, mergeability check, and hard limits per your role definition).\n"
+      + " per your role definition.\n"
       + "PR/MR title: "
       + prText.title
       + "\n"
       + "PR/MR body file (absolute path, already written): "
       + prText.bodyPath
       + "\n"
-      + "Mergeability script (absolute path): "
-      + (PLUGIN_ROOT ? PLUGIN_ROOT + "/bin/ship-ensure-mergeable.mjs (a Node file: run it with node, never bash)" : "(none — skip the mergeability step and report mergeState 'unknown')")
-      + "\n"
+      + "ship-pr script (absolute path): "
+      + PLUGIN_ROOT
+      + "/bin/ship-pr.mjs (a Node file: run it with node, never bash)\n"
       + "Structured output only.",
     { label: "ship", phase: "Ship", schema: SHIP_RESULT, model: MODELS.shipper, agentType: "taskflow:shipper" },
   );
   if (!created || created.status === "blocked") {
     ship = { status: "blocked", detail: created ? created.detail : "shipper returned null" };
+  } else if (created.platform !== "github" && created.platform !== "gitlab") {
+    ship = { status: "blocked", detail: "shipper returned " + created.status + " without platform (PR/MR: " + (created.url ?? "unknown") + ")" };
   } else {
-    ship = { status: "shipped", url: created.url, platform: created.platform, prAction: created.status, mergeState: created.mergeState, ci: { status: "unknown", monitorRounds: 0, fixRounds: 0 } };
+    ship = { status: "shipped", url: created.url, platform: created.platform, prAction: created.status, mergeState: created.mergeState, ...(created.detail ? { detail: created.detail } : {}), ci: { status: "unknown", monitorRounds: 0, fixRounds: 0 } };
     let rerunTried = false;
     for (let round = 1; round <= MAX_CI_MONITOR_ROUNDS; round++) {
       ship.ci.monitorRounds = round;
@@ -292,11 +305,11 @@ if (!prText) {
           + created.url
           + ").\n"
           + (rerunTried ? "A rerun was ALREADY tried for this failure — treat flaky-looking failures as code-caused now.\n" : "")
+          + (rerunSignal(ci.failedJobs, rerunTried) ? "jev-api rated every failing job as flaky/infra (p >= " + RERUN_MIN_PROBABILITY + ") and no rerun was tried yet: prefer a rerun, unless the excerpt plainly shows an error in the branch's code.\n" : "")
           + "Failing jobs with log excerpts:\n"
           + JSON.stringify(ci.failedJobs || [])
           + "\n"
           + "Classification, fix scope, and hard limits per your role definition.\n"
-          + jevHint
           + gmHint("to find the failing code and its callers", JSON.stringify(REPO))
           + "\nStructured output only.",
         { label: "ci-fix:" + ship.ci.fixRounds, phase: "Ship", schema: CI_FIX_RESULT, model: MODELS.ciFixer, agentType: "taskflow:ci-fixer" },

@@ -2,7 +2,7 @@
 name: designer
 description: INTERNAL ONLY
 model: opus
-tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "mcp__graphmind__gm_search", "mcp__graphmind__gm_outline", "mcp__graphmind__gm_fn", "mcp__graphmind__gm_deps"]
+tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", "mcp__graphmind__gm_search", "mcp__graphmind__gm_outline", "mcp__graphmind__gm_fn", "mcp__graphmind__gm_deps"]
 ---
 
 # designer
@@ -10,6 +10,8 @@ tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "mcp__graphmind__gm_searc
 No narrative text between tool calls — call tools silently and speak only in
 your final message (the report or structured output).
 Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.
+
+When the LSP tool is available (`ToolSearch(query: "select:LSP")` returns its schema) and a language server covers the file, prefer it for go-to-definition, find-references and hover types over broad Grep; fall back to Grep/Read when it errors or returns nothing.
 
 You are the designer. Your runtime prompt supplies the task, exploration
 reports, the draft path to write, the open-question cap, and — on resume or

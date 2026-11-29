@@ -40,7 +40,7 @@ checker is a fully inline agent.
 | `SIZE`                | string  | no       | `''` (default). Task size `S` / `M` / `L` / `XL` (case-insensitive); picks the planner model                                                                                                                                               |
 | `GRAPHMIND_AVAILABLE` | bool    | no       | Default `false`. `true` ⇒ the planner confirms paths/signatures via the graphmind MCP tools (`project` = `REPO_PATH`)                                                                                                                      |
 | `REPO_PATH`           | string  | no       | Default `''`. Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                  |
-| `JEV_AVAILABLE`       | boolean | no       | `false` (default). `true` ⇒ the planner gets a hint to use jev-api's `request` tool (a `score` question); it accepts its answer only at `confidence >= 0.6`                                                                                |
+| `JEV_AVAILABLE`       | boolean | no       | `false` (default). `true` ⇒ the planner gets a hint to use jev-api's `request` tool (a `choice` question); it accepts its answer only at `probabilities[choice] >= 0.5` (not measured for complexity)                                      |
 | `USER_INPUT`          | string  | no       | `''` (default). Non-empty = resume: the JSON string `{"decisions": [{id, question, answer}], "findings": [...]}` with every decision so far. The planner rewrites `PLAN_PATH` in place following it; the plan checker treats it as binding |
 
 Guards: missing required keys, a `SPEC_PATH` or `PLAN_PATH` that
@@ -89,8 +89,10 @@ decision so far plus the findings that triggered the resume.
   unknown → `M`. There is no spec classifier: the size comes from the caller.
 - The plan checker runs on the planner's model at effort `medium`: coverage, placeholders,
   consistency, the machine-readable block and conflicts. Severities:
-  `blocking` (one planner revision round and a recheck), `minor` and
-  `conflict` (no revision round; returned at once as `user_input_required`).
+  `blocking` (one planner revision round and a recheck; still blocking after
+  it → `user_input_required` with reason `rounds_exhausted`), `conflict` (no
+  revision round; returned at once as `user_input_required` with reason
+  `conflict`, together with any blocking findings) and `minor` (never returned).
 - The plan is written entirely in English regardless of the spec's language.
 - With `GRAPHMIND_AVAILABLE: true` the planner prompt tells the planner to
   load and prefer the graphmind tools (`gm_search`, `gm_outline`, `gm_fn`,

@@ -33,14 +33,14 @@ agents.
 
 ## Parameters (`args` object)
 
-| Key                   | Type    | Required | Meaning                                                                                                                                                                                                                                                 |
-| :-------------------- | :------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PLAN_PATH`           | string  | yes      | Absolute path of the plan file the plan script wrote (its `planPath`)                                                                                                                                                                                   |
-| `IMPLEMENT_PATH`      | string  | yes      | Absolute temp path of the JSON result file this script writes (`implement-<slug>.json`)                                                                                                                                                                 |
-| `BRANCH_NAME`         | string  | yes      | Current work branch (`git branch --show-current`)                                                                                                                                                                                                       |
-| `SCRATCH_DIR`         | string  | yes      | Absolute session-scratch directory, trailing slash included (build-task's `<session scratchpad>/build-task/`) — implementers write `test-evidence-task-<id>.txt` there for the reviewer                                                                 |
-| `GRAPHMIND_AVAILABLE` | boolean | no       | `false` (default). `true` ⇒ the implementers, per-task reviewers and fixers (`project` = their own checkout, `git rev-parse --show-toplevel`) get a hint to use the graphmind MCP tools (`project` as given). Requires a non-empty absolute `REPO_PATH` |
-| `REPO_PATH`           | string  | no       | `''` (default). Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                             |
+| Key                   | Type    | Required | Meaning                                                                                                                                                                                                                                                                                                                                 |
+| :-------------------- | :------ | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLAN_PATH`           | string  | yes      | Absolute path of the plan file the plan script wrote (its `planPath`)                                                                                                                                                                                                                                                                   |
+| `IMPLEMENT_PATH`      | string  | yes      | Absolute temp path of the JSON result file this script writes (`implement-<slug>.json`)                                                                                                                                                                                                                                                 |
+| `BRANCH_NAME`         | string  | yes      | Current work branch (`git branch --show-current`)                                                                                                                                                                                                                                                                                       |
+| `SCRATCH_DIR`         | string  | yes      | Absolute session-scratch directory, trailing slash included (build-task's `<session scratchpad>/build-task/`) — implementers write `test-evidence-<branch slug>-task-<id>.txt` there for the reviewer; the branch slug is `BRANCH_NAME` with every character outside `[A-Za-z0-9._-]` replaced by `_`, and each run overwrites the file |
+| `GRAPHMIND_AVAILABLE` | boolean | no       | `false` (default). `true` ⇒ the implementers, per-task reviewers and fixers (`project` = their own checkout, `git rev-parse --show-toplevel`) get a hint to use the graphmind MCP tools (`project` as given). Requires a non-empty absolute `REPO_PATH`                                                                                 |
+| `REPO_PATH`           | string  | no       | `''` (default). Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                                                                                                             |
 
 Guards: missing required keys, or a `PLAN_PATH`, `IMPLEMENT_PATH`,
 or `SCRATCH_DIR` that is not an absolute path return
@@ -102,6 +102,8 @@ result file could not be written, all tasks are committed on `BRANCH_NAME`.
   on `haiku` (`opus` for `complex` tasks); the per-task fixer reuses the
   implementer's model. Loader, merger and scribe run on `haiku`.
 - The result file is written by a `haiku` scribe with the Write tool (one retry,
-  same method), reported size from a separate `wc -c`; that size must equal the
-  expected byte count (or that plus a trailing newline; one retry) — a truncated JSON file is
-  never accepted.
+  same method); its size is the `bytes` that `mcp__taskflow__check-file`
+  answers (a tool answer is final; a separate `wc -c` runs only when the tool
+  has no schema or the call is denied or errors). That size must equal the
+  expected byte count (or that plus a trailing newline; one retry) — a
+  truncated JSON file is never accepted.

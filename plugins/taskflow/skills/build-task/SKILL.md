@@ -81,20 +81,20 @@ Plugin root: ${CLAUDE_PLUGIN_ROOT}
 Capture the `Plugin root:` value above and pass it to the ship script
 as `PLUGIN_ROOT` (step 4.4) — agents cannot read `$CLAUDE_PLUGIN_ROOT` inside a
 Bash-tool subprocess, so the script builds the absolute
-`bin/ship-ensure-mergeable.mjs` path from it and hands it to shipper. This is
+`bin/ship-pr.mjs` path from it and hands it to shipper. This is
 a plain **pre-injection text substitution** (the same mechanism as
-`${CLAUDE_SKILL_DIR}`, per `.claude/rules/script-authoring.md`) — resolved
+`${CLAUDE_SKILL_DIR}`) — resolved
 before this skill body is even sent to you, no shell command runs. **Do NOT
 change this back to a load-time shell injection** (the exclamation-prefixed
 backtick form that ran `echo` on this variable at load time — never write
 that two-character sequence anywhere in this file, even as a quoted example:
 the load-time preprocessor does not respect markdown code spans, so a prose
-mention executes exactly like the real thing) — see `CLAUDE.md`'s
-"Fixed 2026-08-22" section for
-why that broke every `dispatch-task`-launched run. Empty (loaded outside any
+mention executes exactly like the real thing). A worktree-isolated
+`dispatch-task` run (launched with `claude --worktree ... --bg`) refuses any
+load-time injection before this skill's first step runs. Empty (loaded outside any
 plugin context, or an unresolved literal `${CLAUDE_PLUGIN_ROOT}` token) →
-pass it through unchanged; shipper degrades to `mergeState: 'unknown'` and
-skips remediation (the pre-fix loop still runs).
+pass it through unchanged; the ship script then returns `ship.status:
+'blocked'` with a detail before the shipper runs, and nothing is pushed.
 
 The scripts live in the plugin root `workflows/` directory as
 `build-task-design`, `build-task-spec`, `build-task-plan`,
@@ -112,8 +112,8 @@ Every pipeline file is session-only, never a repository file:
 - **Directory:** `<session scratchpad>/build-task/` from your system prompt's
   scratchpad directory (create the subfolder). Pipeline files are written with the Write tool, and only the scratchpad is both outside the checkout (no worktree-isolation refusal) and skipped by the formatter hooks.
   Only when no scratchpad is provided, run `mktemp -d -t build-task-XXXXXX` once and use that: a formatter hook may then
-  reformat a written file, which the scribes' size check catches and their
-  Bash retry writes unformatted. Neither available → stop and report; every
+  reformat a written file, and the scribe's byte-count check then fails the
+  write. Neither available → stop and report; every
   phase needs these files.
 - **`<slug>`:** the work-branch name without its `<type>/` prefix when a work
   branch is already checked out; otherwise kebab-case from
@@ -324,6 +324,12 @@ Every pipeline file is session-only, never a repository file:
    accepted), and the `ship` outcome from the ship
    return (PR/MR url, CI status; on `ci_failed`/`blocked` state plainly what
    the human must pick up) — or "PR/MR skipped at the user's request".
+   Without `--headless` and without `--skip-branch-check`,
+   when the ship return's `platform` is `github`, end
+   the report with one line: the user can type `/steward` to have Claude
+   watch the PR for review comments, CI and conflicts (taskflow's ship does
+   not handle review comments). No such line for `gitlab`, a `blocked` ship
+   (no `platform`), a skipped PR or a dispatched run (`--skip-branch-check`).
    With `--headless`, the report also lists every `Decided ...` line that
    decide printed, including the decide calls inside design-task, spec-task
    and plan-task.

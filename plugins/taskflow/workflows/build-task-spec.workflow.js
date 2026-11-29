@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// build-task-spec.workflow.js — build-task design pipeline, phase 3 of 3
+// build-task-spec.workflow.js — build-task design pipeline, phase 2 of 2
 //
 //   Write spec → review gate → at most one fix round → recheck
 //
@@ -133,8 +133,7 @@ English regardless of the draft's language (translate faithfully if needed)
   decisions ('USER DECISION' entries are immutable).
 - Carry the draft's lean/YAGNI decisions forward: do not reintroduce a
   component, abstraction, or config the draft deliberately cut, and do not
-  drop a required piece. The spec adds no speculative scope (reinforces
-  "nothing newly invented" above).
+  drop a required piece.
 - Sections: Keypoints; Goal; Non-goals; Chosen approach (alternatives + why
   they lost, condensed); Detailed design (architecture, components, data flow,
   exact interfaces); Error handling; Testing strategy; Acceptance criteria

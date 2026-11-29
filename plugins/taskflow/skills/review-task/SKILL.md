@@ -121,12 +121,12 @@ Print one line `Review level: <level> (size <X>)`.
 
 `ToolSearch(query: "select:mcp__taskflow__get-environment")`, then call
 `mcp__taskflow__get-environment` with no input. Its result is one JSON
-object of five booleans, `jevApi`, `advisor`, `graphmind`, `ponytail` and
+object of four booleans, `jevApi`, `graphmind`, `ponytail` and
 `coderabbit`; that object is `ENV`. Tool missing, a refusal, or text that is
-not such an object → `ENV` = all five `false`, and note "get-environment
+not such an object → `ENV` = all four `false`, and note "get-environment
 unavailable: only the code-review job runs" for the report. Print one line:
 
-`Environment: jev-api <yes|no>, advisor <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>`
+`Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>`
 
 ## 8. Workflow
 
@@ -168,7 +168,12 @@ run). In every other state change nothing here: step 11 refuses the commit.
 Only when the return has a `simplifySpecConflict` or a non-empty
 `specFindings`. `--headless` is forwarded to every decide call.
 
-- **Simplify commit.** Before any revert run `git branch --show-current`; when
+- **Simplify commit.** An empty `simplifySpecConflict.commit` is resolved
+  BEFORE the decide call: run `git log --reverse --format="%h %s" <START>..HEAD`
+  and pick the commit whose subject is the simplify job's commit subject
+  (`Simplify branch changes`, from the simplify prompt in the script). No such
+  commit → nothing was committed: no decide call, one line in step 12.
+  `git revert` never runs with an empty hash. Before any revert run `git branch --show-current`; when
   it differs from `BRANCH_NAME`, skip the revert, report that in step 12 and
   keep the simplify commit. Otherwise one decide call with `content` = [the
   `<hash> <subject>` of `simplifySpecConflict.commit`, its `decision`, its

@@ -5,7 +5,7 @@ The design pipeline of the `design-task` skill in five Workflow phases:
 (parallel, each job labelled with its lens name) plus, on the graphmind path
 only, the project-memory recall labelled `graphmind memory` → `Scribe`: the
 `taskflow:explore-scribe` agent writes the exploration reports to
-`EXPLORE_PATH` and reads them back → `Size`: one agent sizes the task with the
+`EXPLORE_PATH` and checks them with `mcp__taskflow__check-file` → `Size`: one agent sizes the task with the
 `mcp__taskflow__size-task` tool → `Design`: the designer writes the draft to
 `DRAFT_PATH`, the design reviewer checks it, at most one revision round and a
 recheck follow. Every run is a full run; design-task never reads either file.
@@ -25,7 +25,7 @@ literal — and submit the whole text via the Workflow tool's `script`
 parameter, without the tool-level `args` parameter. Any other
 `stage: 'args'` error means a malformed payload: fix the call.
 
-Agents: the scribe is `taskflow:explore-scribe` (Read and Write only); the
+Agents: the scribe is `taskflow:explore-scribe` (Read, Write, `ToolSearch` and `mcp__taskflow__check-file`); the
 designer and the design reviewer are `taskflow:designer` and
 `taskflow:design-reviewer`. All three are dispatched via `agentType`; the
 script's `model` option overrides their frontmatter model. The scout and
@@ -71,12 +71,15 @@ return `status: 'error', stage: 'args'` before any agent is dispatched.
   empty memory recall get no block. The script builds these lines; the
   scribe copies them.
 - The scribe copies the script-built text through a model, with the Write tool
-  (one retry), then Reads the file back in full and returns the lens names of
-  the `## Lens: <name>` headers and `_End of lens: <name>_` footers it found.
-  The phase fails unless the headers and the footers equal the expected
-  lenses exactly, in order; a missing trailing footer catches truncation. The
-  retry only re-reads a file that was written and rewrites one that was not.
-  An alteration inside a lens body is not caught.
+  (one retry), then calls `mcp__taskflow__check-file` with `lenses: true` and
+  returns the lens names of the `## Lens: <name>` headers and
+  `_End of lens: <name>_` footers exactly as the tool answers them;
+  a tool answer is final, and a full Read-back runs only when ToolSearch finds
+  no schema for the tool or the call is denied or errors. The phase fails unless
+  the headers and the footers equal the expected lenses exactly, in order; a
+  missing trailing footer catches truncation. The retry only re-checks a file
+  that was written and rewrites one that was not. An alteration inside a lens
+  body is not caught.
 
 ## Size
 

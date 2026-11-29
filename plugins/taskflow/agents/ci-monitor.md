@@ -50,6 +50,10 @@ Procedure:
    `gh run list`/`gh pr checks --json`); GitLab: the job id (from `glab ci
    status`/the pipeline jobs API). The CI fixer needs this id to retrigger
    without re-deriving it.
+   When your prompt hints jev-api and it answers for a failing job, add `cause`
+   (the picked `choice`) and `causeProbability` (that option's
+   `probabilities[choice]`) to that job. Set them only from jev-api's answer,
+   never from your own judgment, and omit both when jev-api is unavailable, fails or answers something else.
 
-Return through the structured output schema: status, failedJobs
-[{name, reason, logExcerpt, rerunId}], and detail (e.g. how long you waited).
+Return through the structured output schema: status,
+failedJobs [{name, reason, logExcerpt, rerunId, cause?, causeProbability?}], and detail (e.g. how long you waited).

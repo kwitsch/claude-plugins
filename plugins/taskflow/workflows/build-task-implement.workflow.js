@@ -27,8 +27,8 @@
 //   IMPLEMENT_PATH — absolute path of the JSON result file this script writes
 //   BRANCH_NAME    — current work branch (`git branch --show-current`)
 //   SCRATCH_DIR    — absolute session-scratch directory, trailing slash
-//                    included; implementers write test-evidence-task-<id>.txt
-//                    there for the per-task reviewer to read back.
+//                    included; implementers write test-evidence-<branch slug>-task-<id>.txt
+//                    there (overwritten per run) for the per-task reviewer to read back.
 //
 // Invocation contract:
 //   - PRIMARY: the plugin workflow `build-task-implement` (by name, namespaced by the plugin, args)
@@ -86,7 +86,7 @@ for (const [k, v] of [["PLAN_PATH", PLAN_PATH], ["IMPLEMENT_PATH", IMPLEMENT_PAT
 
 // Fixed roles; the per-task implementer/reviewer scale with the task's complexity.
 // Tool availability is detected once in build-task/SKILL.md and threaded in
-// (.claude/rules/script-authoring.md §4); a hint is appended only when it was found.
+// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); a hint is appended only when it was found.
 const REPO = typeof A.REPO_PATH === "string" ? A.REPO_PATH.trim() : "";
 const wantGraphmind = A.GRAPHMIND_AVAILABLE === true || A.GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
@@ -276,11 +276,13 @@ function computeWaves(tasksIn) {
 const waves = computeWaves(tasks);
 log("Wave plan: " + waves.map((w, i) => i + 1 + ":[" + w.join(",") + "]").join(" "));
 
-// Per-task test-evidence file: t.id in the name so parallel-wave tasks never
-// collide (runTask runs concurrently via parallel()). Sanitize the interpolated
-// id (schema-typed number, but be defensive) — never the whole path, which
-// would mangle SCRATCH_DIR's separators.
-const tevPathFor = (t) => SCRATCH_DIR + "test-evidence-task-" + String(t.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
+// Per-task test-evidence file: the branch slug in the name because SCRATCH_DIR is shared by every
+// build-task run of the session, t.id so parallel-wave tasks never collide (runTask runs concurrently
+// via parallel()). Sanitize only the interpolated parts — never the whole path, which would mangle
+// SCRATCH_DIR's separators.
+if (typeof BRANCH_NAME !== "string") return { status: "error", stage: "args", error: "BRANCH_NAME must be a string" };
+const BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, "_");
+const tevPathFor = (t) => SCRATCH_DIR + "test-evidence-" + BRANCH_SLUG + "-task-" + String(t.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
 const GM_IMPL = (purpose) => gmHint(purpose, "<absolute path of your current checkout: `git rev-parse --show-toplevel`>");
 const implementerPrompt = (t, isolated) =>
   `${NO_NARRATION}${GM_IMPL("to find the callers, signatures and related code of what you change")}
@@ -303,8 +305,8 @@ minimally, watch it pass, run the task's verification commands. Commit the task
 as ONE commit following the repo's commit conventions (no co-author trailers,
 no generated-with footers). Touch nothing outside the task's scope.
 Write every test/verification command you run and its full output to the
-absolute file ${tevPathFor(t)} via Bash redirection (append with
-\`{ echo "\$ <cmd>"; <cmd>; } 2>&1 | tee -a "<path>"\`; never overwrite it with the Write tool).
+absolute file ${tevPathFor(t)} via Bash redirection: the first command overwrites it
+(\`{ echo "\$ <cmd>"; <cmd>; } 2>&1 | tee "<path>"\`, which drops any earlier run's content), every later command appends (\`... | tee -a "<path>"\`); never write it with the Write tool.
 ${BASH_SHAPE_HINT}
 Before returning, run \`git branch --show-current\`,
 \`git rev-parse --show-toplevel\`, and \`git rev-parse HEAD\` and report their
@@ -475,14 +477,15 @@ if (implementFailed) {
 
 // ── Persist the result (read later by the pr-author of the ship script) ─────
 // The scribe writes with the Write tool (one retry, same method: the
-// worktree-isolation guard checks Bash command text, not Write); the reported
-// size must equal the expected UTF-8 byte count or one more (a trailing
-// newline): a truncated JSON file would break the pr-author's read, so no
-// other tolerance.
+// worktree-isolation guard checks Bash command text, not Write). Its size comes
+// from mcp__taskflow__check-file (a tool answer is final; `wc -c` only when the
+// tool has no schema or the call fails) and must equal the expected UTF-8 byte
+// count or one more (a trailing newline): a truncated JSON file would break the
+// pr-author's read, so no other tolerance.
 async function persist(path, obj) {
   const text = JSON.stringify(obj, null, 2);
   const expectedBytes = encodeURIComponent(text).replace(/%[0-9A-F]{2}/g, "x").length;
-  const prompt = `${NO_NARRATION}\n\nWrite the text between the BEGIN/END markers below to ${path} (create/overwrite), byte for byte — no edits, no summary, markers excluded — with the Write tool (absolute path; if the file already exists, Read it first, Write refuses to overwrite an unread file). Then run \`wc -c < "${path}"\` as a separate command and return structured output: status "written" plus bytes (that number), or "blocked" + detail if the write failed.\n<<<BEGIN>>>\n${text}\n<<<END>>>`;
+  const prompt = `${NO_NARRATION}\n\nWrite the text between the BEGIN/END markers below to ${path} (create/overwrite), byte for byte — no edits, no summary, markers excluded — with the Write tool (absolute path; if the file already exists, Read it first, Write refuses to overwrite an unread file). Then load the tool with ToolSearch(query: "select:mcp__taskflow__check-file") and call mcp__taskflow__check-file with path = ${path}; return structured output: status "written" plus bytes = its bytes, exactly as answered (also when exists is false or the number looks wrong; never re-check an answer). Only if ToolSearch returns no schema for the tool or the call is denied or errors, run \`wc -c < "${path}"\` as a separate command and return that number as bytes. Return "blocked" + detail if the write failed.\n<<<BEGIN>>>\n${text}\n<<<END>>>`;
   const isIntact = (w) => w && w.status === "written" && (w.bytes === expectedBytes || w.bytes === expectedBytes + 1);
   const opts = { label: "persist", phase: "Implement", schema: WRITE_RESULT, model: MODELS.scribe };
   let written = await agent(prompt, opts);

@@ -23,7 +23,7 @@
 //               paths/signatures via the graphmind MCP tools. Requires a
 //               non-empty absolute REPO_PATH.
 //   REPO_PATH — optional; absolute checkout root, passed as graphmind's project.
-//   JEV_AVAILABLE — optional; true ⇒ the planner gets the jev-api complexity hint.
+//   JEV_AVAILABLE — optional; true ⇒ the planner gets the jev-api complexity hint (a choice question, read at probabilities[choice] >= 0.5; not measured for complexity).
 //   USER_INPUT — optional, default ''; non-empty means resume: the JSON string
 //               {"decisions": [{id, question, answer}], "findings": [...]} with every
 //               decision so far, binding for planner and plan checker.
@@ -83,7 +83,7 @@ for (const [k, v] of [["SPEC_PATH", SPEC_PATH], ["PLAN_PATH", PLAN_PATH]]) {
   if (typeof v !== "string" || !v.startsWith("/")) return { status: "error", stage: "args", error: k + " must be an absolute path" };
 }
 // Availability is decided once in plan-task/SKILL.md and threaded in
-// (.claude/rules/script-authoring.md §4); "true" string accepted for JSON-string args.
+// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); "true" string accepted for JSON-string args.
 const REPO = typeof REPO_PATH === "string" ? REPO_PATH.trim() : "";
 const wantGraphmind = GRAPHMIND_AVAILABLE === true || GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
@@ -152,6 +152,8 @@ const CHECK_VERDICT = {
 phase("Plan");
 log("Size " + (SIZE || "unset") + " → planner: " + PLANNER.model + "/" + PLANNER.effort);
 
+// jev hint: a choice question read at probabilities[choice] >= 0.5, the size step's threshold (design/size-calibration.md).
+// Not measured for complexity: see design/jev-hints.md.
 const plannerPrompt = (revision) =>
   `Spec to plan: ${SPEC_PATH}
 Plan file to write (create/overwrite): ${PLAN_PATH}
@@ -180,7 +182,7 @@ ${revision}
   }
 ${
     USE_JEV
-      ? `\nHint: jev-api is available. To rate a task's complexity (trivial / standard / complex), load it with ToolSearch(query: "select:mcp__jev-api__request") and call mcp__jev-api__request with state = the task's title, files and interfaces and questions = [{"type": "score", "instructions": "How complex is the task?", "criteria": ["trivial: one small mechanical edit", "standard: a self-contained change", "complex: cross-cutting or judgment-heavy"]}]. The result is an array; take the rounded score of its first element only when confidence >= 0.6; otherwise judge it yourself.\n`
+      ? `\nHint: jev-api is available. To rate a task's complexity, load it with ToolSearch(query: "select:mcp__jev-api__request") and call mcp__jev-api__request with state = the task's title, files and interfaces and questions = [{"type": "choice", "instructions": "How complex is the task? When it could be either of two neighbouring options, pick the larger one.", "criteria": {"trivial": "one small mechanical edit in one place, e.g. rename a constant, change a message or a flag, fix a typo", "standard": "a self-contained change with new or changed logic and its tests, e.g. add an option plus its handling, fix a bug in one module", "complex": "cross-cutting or judgment-heavy, e.g. a new module with its callers, a change to an interface used in several places, tricky logic or subtle invariants"}}]. The result is an array; read its first element: its type is "choice", and the task's complexity is its choice only when probabilities[choice] >= 0.5 (confidence is a different, lower number: never use it); otherwise judge it yourself.\n`
       : ""
   }Return structured output: status, the '## Global Constraints' section verbatim
 as 'constraints', and the machine-readable tasks array as 'tasks'.`;
