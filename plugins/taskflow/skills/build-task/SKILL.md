@@ -275,7 +275,11 @@ Every pipeline file is session-only, never a repository file:
       (`SCRATCH_DIR` is the session-temp directory from "Session temp files"
       above, trailing slash included — implementers write their test-evidence
       files there for the per-task reviewer). `complete` → keep `tasks`,
-      `waves` and the implement `minorFindings`.
+      `waves` and the implement `minorFindings`. The implement script starts
+      and ends with the verification gate: a base that is not green (setup,
+      tests or lint) stops it before any task runs, and a `Gate` error (still
+      not green after one fix round; a blocked or null final gate stops without one) stops the pipeline before Review under
+      the one error rule below.
    3. **Review.** Invoke
       `Skill(skill: "taskflow:review-task", args: "--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>")`
       with step 2's `SIZE` and step 3's spec path, with `--headless` prepended to `args` when

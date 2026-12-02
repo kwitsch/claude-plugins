@@ -1,8 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // build-task-implement.workflow.js — build-task delivery pipeline, phase 2 of 4
 //
-//   Load plan tasks → waves → per task: implement, review, at most one fix →
-//   per-wave merge (multi-task waves only) → persist the result file
+//   Load plan tasks → waves → verification gate baseline (setup, tests, lint
+//   must be green) → per task: implement, review, at most one fix → per-wave
+//   merge (multi-task waves only) → final verification gate (one fix round,
+//   recheck) → persist the result file
 //
 // Reads the plan written by build-task-plan.workflow.js (PLAN_PATH) through one loader
 // agent and writes the result to IMPLEMENT_PATH (read later by the pr-author
@@ -21,6 +23,7 @@
 //   'complete' — { status, implementPath, tasks, waves, minorFindings }
 //   'error'    — { status, stage: 'args', error }
 //              | { status, stage: 'Implement', error, tasks, waves, results, minorFindings }
+//              | { status, stage: 'Gate', error, tasks, waves, results, minorFindings, gate? }
 //
 // Args: { PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR }
 //   PLAN_PATH      — absolute path of the plan file (read by loader/implementers)
@@ -28,7 +31,8 @@
 //   BRANCH_NAME    — current work branch (`git branch --show-current`)
 //   SCRATCH_DIR    — absolute session-scratch directory, trailing slash
 //                    included; implementers write test-evidence-<branch slug>-task-<id>.txt
-//                    there (overwritten per run) for the per-task reviewer to read back.
+//                    there (overwritten per run) for the per-task reviewer to read back;
+//                    the verification gate writes gate-evidence-<branch slug>-<label>.txt.
 //
 // Invocation contract:
 //   - PRIMARY: the plugin workflow `build-task-implement` (by name, namespaced by the plugin, args)
@@ -40,7 +44,8 @@
 //   - No clock reads, randomness or FS in the script.
 //
 // Models: implementer/fixer haiku (opus for complex tasks), per-task reviewer
-// haiku (sonnet for complex tasks), loader, merger and scribe haiku.
+// haiku (sonnet for complex tasks), loader, merger and scribe haiku; the
+// verification gate and its fixer sonnet (MODELS.gate).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const meta = {
@@ -48,6 +53,7 @@ export const meta = {
   description: "Plan file → wave-parallel implementation (worktrees + per-wave merge for multi-task waves, direct commits for single-task waves) → result file",
   phases: [
     { title: "Implement", detail: "Waves; multi-task waves use one worktree per task and a per-wave merge, single-task waves commit directly; review/fix per task" },
+    { title: "Gate", detail: "Strict baseline before wave 1 (setup, tests, lint must be green); after the last wave: setup, full tests, lint, format check of the changed files, coverage of the changed source files; one fix round" },
   ],
 };
 
@@ -102,6 +108,7 @@ const MODELS = {
   loader: "haiku", // copies the task block out of the plan file through a schema
   merger: "haiku", // pure git command sequence, no judgment load
   scribe: "haiku", // writes the result file byte for byte
+  gate: "sonnet", // verification gate: judges coverage of changed lines; its fixer writes tests across tasks
 };
 // Per-task diff review: sonnet only for complex tasks; depth comes from the combined Review phase.
 const TASK_REVIEW_MODEL = { trivial: "haiku", standard: "haiku", complex: "sonnet" };
@@ -114,7 +121,7 @@ const implModel = (t) => (t.complexity === "complex" ? "opus" : "haiku");
 // Workflow, so any prose between tool calls is wasted tokens no one reads.
 const NO_NARRATION = "No narrative text between tool calls — call tools silently and speak only in your final message (the report or structured output). Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.";
 
-// Appended to the implementer, reviewer and fixer prompts: the worktree-isolation
+// Appended to the implementer, reviewer, fixer and gate prompts: the worktree-isolation
 // guard refuses these Bash shapes, and a refused command fails again on repeat.
 const BASH_SHAPE_HINT = "Bash commands: the worktree-isolation guard refuses $(...), ${!var}, git -C and a cd to a computed path before git, and repeating a refused command fails the same way. Run plain commands with literal absolute paths; put a multi-step script into a file in " + SCRATCH_DIR + " with the Write tool and run it with one plain command.";
 
@@ -185,6 +192,42 @@ const MERGE_RESULT = {
           id: {},
           status: { enum: ["merged", "conflict"] },
           detail: { type: "string" },
+        },
+      },
+    },
+  },
+};
+const GATE_RESULT = {
+  type: "object",
+  required: ["status", "head", "worktreeRoot", "evidencePath", "checks", "failures"],
+  properties: {
+    status: { enum: ["green", "red", "blocked"] },
+    head: { type: "string" }, // `git rev-parse HEAD` output, self-reported
+    worktreeRoot: { type: "string" }, // `git rev-parse --show-toplevel` output
+    evidencePath: { type: "string" },
+    detail: { type: "string" }, // reason for blocked; tree-cleanup notes
+    checks: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["name", "command", "result"],
+        properties: {
+          name: { enum: ["setup", "test", "lint", "format", "coverage"] },
+          command: { type: "string" },
+          exitCode: { type: "integer" },
+          result: { enum: ["pass", "fail", "skipped"] },
+        },
+      },
+    },
+    failures: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["check", "description", "file"],
+        properties: {
+          check: { enum: ["setup", "test", "lint", "format", "coverage"] },
+          description: { type: "string" }, // failing test name, "<rule>: <message>" at <line>, "not formatted", "<uncovered line ranges>", or the missing test kind
+          file: { type: "string" },
         },
       },
     },
@@ -283,6 +326,8 @@ log("Wave plan: " + waves.map((w, i) => i + 1 + ":[" + w.join(",") + "]").join("
 if (typeof BRANCH_NAME !== "string") return { status: "error", stage: "args", error: "BRANCH_NAME must be a string" };
 const BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, "_");
 const tevPathFor = (t) => SCRATCH_DIR + "test-evidence-" + BRANCH_SLUG + "-task-" + String(t.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
+// Gate evidence per run label (baseline, final, recheck); same tee convention as tevPathFor.
+const gateEvidencePath = (label) => SCRATCH_DIR + "gate-evidence-" + BRANCH_SLUG + "-" + label + ".txt";
 const GM_IMPL = (purpose) => gmHint(purpose, "<absolute path of your current checkout: `git rev-parse --show-toplevel`>");
 const implementerPrompt = (t, isolated) =>
   `${NO_NARRATION}${GM_IMPL("to find the callers, signatures and related code of what you change")}
@@ -352,6 +397,7 @@ after the first silently runs in your default checkout.
 Plan file: ${PLAN_PATH}, task ${t.id} (${t.title}).
 Apply exactly these findings — nothing else — then commit (repo conventions,
 no co-author trailers): ${JSON.stringify(findings)}
+Never delete, skip or weaken a test, and never relax a lint, format or coverage setting, to make a check pass.
 ${BASH_SHAPE_HINT}
 Return: STATUS: done|blocked, commit hash, what changed.`;
 
@@ -362,6 +408,64 @@ ${JSON.stringify(approved)}
 (each entry is {id, branch, worktreePath}). Procedure, cleanup order, conflict
 protocol, and toplevel self-report per your role definition.
 Return through the structured output schema — one entry per task attempted.`;
+
+// Verification gate. baseline === null selects baseline mode (setup, test and lint on the untouched branch; format
+// check skipped). Otherwise final mode against the baseline result: changed-files format check plus coverage.
+// baseline.head is read only inside the final-mode branch, which is built only when baseline is set.
+const gatePrompt = (label, baseline) =>
+  `${NO_NARRATION}
+
+You are the verification gate for branch ${BRANCH_NAME}. Change no source file and commit nothing.
+1. Branch check. Run \`git branch --show-current\`; any output other than ${BRANCH_NAME} → return status blocked with the reason in detail. Report the output of \`git rev-parse HEAD\` as head and the output of \`git rev-parse --show-toplevel\` as worktreeRoot. Also run \`git status --porcelain\`; any output means uncommitted changes (step 7 restores files on the assumption that the tree started clean), so return status blocked with the paths in detail.
+2. Read the toolchain. Read the '## Verification toolchain' section of ${PLAN_PATH}. If the section or any of its five lines (Setup, Test, Lint, Format check, Coverage) is missing, return status blocked with the reason in detail.
+3. Run the checks from the checkout root, each exactly as written apart from the <files> substitution, running only the text inside the backticks (the note after the closing backtick is never run; Setup may hold several backticked commands, run in order): Setup first unless it is none, then Test, Lint and Format check.
+- Evidence: write each command and its full output to ${gateEvidencePath(label)} via tee. The first command overwrites the file (\`{ echo "\$ <cmd>"; <cmd>; echo "exit=\$?"; } 2>&1 | tee "<path>"\`), every later command appends (\`... | tee -a "<path>"\`); never write it with the Write tool.
+- Exit codes: read each one from its exit=<n> line, or put the command into a script file in ${SCRATCH_DIR} (written with the Write tool) that prints exit=<n>.
+- Run every check command with the Bash tool's maximum timeout. A command that is killed by the timeout prints no exit=<n> line: record it as a fail with 'timed out' in its description.
+- A Setup, Test, Lint or Format check line that is none becomes a check with result skipped.
+- A Setup failure is a setup check with result fail; record every later check as skipped.
+- The format check scope follows step 4.
+4. Mode.${
+    baseline
+      ? ` Final mode; the diff base is ${baseline.head}.
+- Format check: replace <files> with the literal paths that \`git diff -z --name-only --diff-filter=d ${baseline.head} HEAD\` prints (NUL-delimited, so unusual paths are not C-quoted; pass each path as one literal argument; all changed, non-deleted files); the Format check command itself skips files outside its scope. An empty list makes the format check skipped. Put a long command into a script file in ${SCRATCH_DIR} (Write tool). A Format check command without <files> runs as written.
+- Coverage check, after the format check. Scope: start from \`git diff -z --name-only --diff-filter=d ${baseline.head} HEAD\` and keep only files that define behavior: code, and prompt assets a host executes (for example src/** modules; in a Claude Code plugin also workflow scripts and agent or skill assets). Exclude tests, docs (README, CLAUDE.md, wiki, .claude/rules), config, lockfiles, generated output, and the files of a plan task that carries a **Test:** none — <reason> line and has no behavior change. A **Test:** none line never drops from the scope the files of a task that adds or changes behavior in a repo with a test framework; those files stay in scope and are judged by the coverage rule. When the Test line is none, record the coverage check as skipped. When only the Coverage line is none, the coverage check still applies, judged by the rule below without the Coverage command.
+Coverage rule. A file in the coverage scope counts as covered only through test lines added or changed on the branch that target this file. Read them with git diff ${baseline.head} HEAD -- <test file> for each test file in the diff. A test file whose added or changed lines only touch assertions on other files covers nothing here.
+- A file with a runtime harness is code a test can import or run: a src/ module, a CLI, a hook, a built entry. It is covered when the added or changed test lines call code the test imports from this file, or run it through its public entry (its CLI, its hook or the built output). When the Coverage line is not none, run the Coverage command too: at least 80% of the file's added or changed executable lines (git diff -U0 ${baseline.head} HEAD -- <file>) must be covered. A test that only reads the file as text and asserts on strings in it (a shape or pin test) never covers a file with a runtime harness.
+- A file without a runtime harness is a script that only an external host runs (such as a *.workflow.js that only the Workflow tool runs) or a prompt asset (an agent or skill markdown file). It is covered when the added or changed test lines import it, run it, or read it and assert on its content or path (a shape or pin test). The Coverage command's report does not apply to it.
+Each in-scope file that is not covered is one coverage failure; its description names the uncovered line ranges or the missing test kind.
+The Coverage command's output goes to the evidence file like every other command's.`
+      : ` Baseline mode: record the format check as skipped (no file changed yet) and run no coverage check.`
+  }
+5. Report failures: each failing check adds one failures entry (check, description, file) per failing test, lint finding, unformatted file, uncovered file or setup error.
+6. Status: green only when every check that applies ran with result pass and failures is empty; otherwise red. A check does not apply when its line is none (for the coverage check: when the Test line is none), or when it is the format check in baseline mode or with an empty file list; in final mode the coverage check otherwise applies.
+7. Leave the tree as found: run \`git status --porcelain\`; restore every tracked file a command modified (the tree was clean at the start, so any change is a command's) with \`git restore -- <path>\` and name it in detail. When the command that modified it was not Setup (Setup may normalize a lockfile or regenerate a file), also add a failures entry (check: that command's check name, description: 'modified a tracked file', file: the path), so the status is red. Never delete untracked, non-ignored files a command created: move each one into ${SCRATCH_DIR} (keep its relative path, create the directories) and name it in detail; this does not change the status.
+8. Return through the structured output schema, with evidencePath set to ${gateEvidencePath(label)}.
+${BASH_SHAPE_HINT}`;
+
+// Dedicated fixer for the gate's failures (not a per-task fixer): fix the failing checks, add missing tests, commit.
+const gateFixerPrompt = (failures) =>
+  `${NO_NARRATION}
+
+You are the verification gate fixer for branch ${BRANCH_NAME}. Work in the current checkout; verify with \`git branch --show-current\` that it is ${BRANCH_NAME}.
+Plan file: ${PLAN_PATH} (its '## Verification toolchain' section names the checks).
+Fix exactly these gate failures — nothing else: ${JSON.stringify(failures)}
+- A failing test, lint or format finding: fix the code.
+- A coverage failure: add the missing test, of the kind its description names, for the listed file.
+Never delete, skip or weaken a test, and never relax a lint, format or coverage setting, to make a check pass.
+Commit when done (repo conventions, no co-author trailers); leave no uncommitted change.
+${BASH_SHAPE_HINT}
+Return: STATUS: done|blocked, commit hash, what changed.`;
+
+// One gate run: dispatch plus one retry on null. Every run reports under the Gate phase.
+async function runGate(label, baseline) {
+  const opts = { label: "gate:" + label, phase: "Gate", schema: GATE_RESULT, model: MODELS.gate };
+  let g = await agent(gatePrompt(label, baseline), opts);
+  if (g === null) g = await agent(gatePrompt(label, baseline), { ...opts, label: opts.label + ":retry" });
+  return g;
+}
+// The gate's failures as "check file: description" items, or its detail when it reported none.
+const gateSummary = (g) => (g.failures && g.failures.length ? g.failures.map((f) => f.check + " " + f.file + ": " + f.description).join("; ") : g.detail || "no failures reported");
 
 // Per-task loop: implement (isolated only in multi-task waves) → review → at most one fix → re-review.
 async function runTask(t, isolated) {
@@ -409,6 +513,14 @@ async function runTask(t, isolated) {
 const results = [];
 const minorLedger = [];
 let implementFailed = false;
+
+// Strict baseline: the untouched branch must pass setup, tests and lint before any task runs; no failure is allow-listed.
+const baseline = await runGate("baseline", null);
+const gateOk = (g) => g && g.status === "green" && g.failures.length === 0 && !g.checks.some((c) => c.result === "fail");
+if (!gateOk(baseline) || !/^[0-9a-f]{40}$/.test(baseline.head)) {
+  return { status: "error", stage: "Gate", error: "verification gate baseline " + (baseline ? baseline.status + ": " + gateSummary(baseline) : "returned null twice") + " — the base is not green, or a toolchain command of the plan is wrong (check the evidence file); nothing was implemented", tasks: tasks.map((t) => ({ id: t.id, title: t.title, complexity: t.complexity, model: implModel(t), status: "pending" })), waves, results, minorFindings: minorLedger };
+}
+log("Gate baseline green at " + baseline.head);
 
 for (let i = 0; i < waves.length; i++) {
   const waveIds = waves[i];
@@ -475,6 +587,24 @@ if (implementFailed) {
   return { status: "error", stage: "Implement", error: "task failure or wave-merge conflict — pipeline stopped before Review; do not open a PR on a half-implemented plan", tasks: taskList, waves, results, minorFindings: minorLedger };
 }
 
+// ── Final verification gate (merged branch, before Review): one fix round, then a recheck ──
+phase("Gate");
+let gate = await runGate("final", baseline);
+let fixRan = false;
+// A "green" result that still lists failures or failed checks is inconsistent: handle it like red.
+if (gate && gate.status !== "blocked" && !gateOk(gate)) {
+  fixRan = true;
+  const fix = await agent(gateFixerPrompt(gate.failures.length ? gate.failures : gate.checks.filter((c) => c.result === "fail")), { label: "fix:gate", phase: "Gate", model: MODELS.gate });
+  log("Gate fix round: " + fix);
+  // A blocked fixer may have left changes uncommitted; a recheck on that dirty tree could pass at a HEAD that still fails.
+  if (/STATUS:\s*blocked/i.test(String(fix))) gate = { ...gate, status: "blocked" };
+  else gate = await runGate("recheck", baseline);
+}
+if (!gateOk(gate)) {
+  return { status: "error", stage: "Gate", error: "verification gate " + (gate ? gate.status : "returned null twice") + (fixRan ? " after one fix round" : " (no fix round ran)") + ": " + (gate ? gateSummary(gate) : "no result") + " — all tasks are committed on " + BRANCH_NAME + "; pipeline stopped before Review", tasks: taskList, waves, results, minorFindings: minorLedger, gate };
+}
+log("Gate green at " + gate.head);
+
 // ── Persist the result (read later by the pr-author of the ship script) ─────
 // The scribe writes with the Write tool (one retry, same method: the
 // worktree-isolation guard checks Bash command text, not Write). Its size comes
@@ -493,7 +623,7 @@ async function persist(path, obj) {
   return !!isIntact(written);
 }
 
-const persisted = await persist(IMPLEMENT_PATH, { branch: BRANCH_NAME, plan: PLAN_PATH, tasks: taskList, waves, taskResults: results, minorFindings: minorLedger });
+const persisted = await persist(IMPLEMENT_PATH, { branch: BRANCH_NAME, plan: PLAN_PATH, tasks: taskList, waves, taskResults: results, minorFindings: minorLedger, gate: { status: gate.status, head: gate.head, checks: gate.checks, evidencePath: gate.evidencePath } });
 if (!persisted) {
   return { status: "error", stage: "Implement", error: "could not write IMPLEMENT_PATH — all tasks are committed on " + BRANCH_NAME, tasks: taskList, waves, results, minorFindings: minorLedger };
 }

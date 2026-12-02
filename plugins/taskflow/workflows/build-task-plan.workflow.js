@@ -203,6 +203,19 @@ spec at ${SPEC_PATH} and the plan at ${PLAN_PATH}. Verify:
    mutually exclusive tasks or steps. Severity 'conflict'; 'description' names
    the clashing requirements; 'options' lists 2-3 mutually exclusive
    resolutions, one short sentence each.
+6. Verification toolchain — the plan has '## Verification toolchain' directly
+   after '## Global Constraints' with the five lines Setup, Test, Lint, Format
+   check and Coverage, each an exact command wrapped in backticks, or 'none'. No check command
+   modifies tracked source files ('--fix', '--write'); Setup and coverage report output are exempt. The Format check command contains the
+   placeholder <files> unless it is 'none'. Setup covers what a fresh checkout
+   needs before Test can run. Every task that adds or changes behavior has a
+   Test file and a failing-test step. A '**Test:** none — <reason>' line is
+   valid only on a task with no behavior change, or on any task when the Test
+   line is 'none' (the repo has no test framework); on a task that adds or
+   changes behavior in a repo with a test framework it is a violation. A task
+   that changes a file with a runtime harness (importable code: a src/ module,
+   a CLI, a hook, a built entry) must not rely on a shape or pin test alone
+   for that file. Every check-6 violation has severity 'blocking'.
 Severity 'blocking' for anything that would mislead an implementer or corrupt
 wave scheduling; 'minor' otherwise.
 ${USER_INPUT ? "\nBinding user decisions (JSON below) override the input document where they differ. Never flag an output point that follows them, and never re-raise a conflict they resolve: " + USER_INPUT + "\n" : ""}Structured output only.`;

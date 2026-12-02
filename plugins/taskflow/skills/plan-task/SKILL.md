@@ -153,6 +153,9 @@ Branch on `status`:
   with `content` = the blocking findings as `<severity>: <description>` and
   the question
   `{"id": "rounds-<n>", "question": "Blocking findings remain after the correction round. How should the plan continue?", "options": ["Run another correction round", "Accept the plan as is", "Stop"]}`.
+  When a remaining blocking finding is a check 6 (Verification toolchain)
+  finding, leave out `Accept the plan as is`: the implement gate enforces the
+  same rules and would stop the run.
   - `Run another correction round` or a free-text answer → append
     `{id, question, answer}` to `DECISIONS_SO_FAR`, resume.
   - `Accept the plan as is` → continue as if `complete`, with the remaining

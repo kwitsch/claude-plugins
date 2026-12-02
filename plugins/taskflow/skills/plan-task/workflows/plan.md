@@ -58,10 +58,10 @@ One structured object; `status` is the discriminator. Consume only this return.
 
 ### `status: 'complete'`
 
-| Field          | Meaning                                                                                                       |
-| :------------- | :------------------------------------------------------------------------------------------------------------ |
-| `planPath`     | The plan file (`PLAN_PATH`) — contains `## Global Constraints` and the `## Machine-readable tasks` JSON block |
-| `plannerModel` | The model alias the planner ran on — for the final report                                                     |
+| Field          | Meaning                                                                                                                                    |
+| :------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| `planPath`     | The plan file (`PLAN_PATH`) — contains `## Global Constraints`, `## Verification toolchain` and the `## Machine-readable tasks` JSON block |
+| `plannerModel` | The model alias the planner ran on — for the final report                                                                                  |
 
 ### `status: 'user_input_required'`
 
@@ -88,11 +88,18 @@ decision so far plus the findings that triggered the resume.
   `sonnet`/`high`, `L` → `opus`/`medium`, `XL` → `opus`/`high`; unset or
   unknown → `M`. There is no spec classifier: the size comes from the caller.
 - The plan checker runs on the planner's model at effort `medium`: coverage, placeholders,
-  consistency, the machine-readable block and conflicts. Severities:
+  consistency, the machine-readable block, conflicts and the verification toolchain (check 6). Severities:
   `blocking` (one planner revision round and a recheck; still blocking after
   it → `user_input_required` with reason `rounds_exhausted`), `conflict` (no
   revision round; returned at once as `user_input_required` with reason
   `conflict`, together with any blocking findings) and `minor` (never returned).
+- Plan check 6 verifies the `## Verification toolchain` section (Setup, Test,
+  Lint, Format check and Coverage, each an exact check-only command or
+  `none`; the Format check carries `<files>` and skips files outside its scope), a test file and a failing-test
+  step on every task that adds or changes behavior, the test kind per runtime harness
+  (a file with a runtime harness needs more than a shape or pin test), and
+  `**Test:** none — <reason>` only on a task without a behavior change or
+  when the Test line is `none`. Its violations are `blocking`.
 - The plan is written entirely in English regardless of the spec's language.
 - With `GRAPHMIND_AVAILABLE: true` the planner prompt tells the planner to
   load and prefer the graphmind tools (`gm_search`, `gm_outline`, `gm_fn`,
