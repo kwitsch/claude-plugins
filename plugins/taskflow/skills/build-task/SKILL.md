@@ -27,15 +27,14 @@ reference per directly run script — parameters, exit contract, behavior —
 lives beside it; read the relevant one BEFORE each invocation:
 
 - [design-task](../design-task/SKILL.md) — step 2: prompt → explore, size and
-  approved design via `build-task-design`. Ends with a `RESULT:` line
-  (`explorePath`, `size`, `designPath`, `findings`) or a `design-task:` stop
-  line.
+  approved design via `build-task-design`. Hands over `explorePath`, `size`,
+  `designPath` and `findings`, or ends on a `design-task:` stop line.
 - [spec-task](../spec-task/SKILL.md) — step 3: approved draft → reviewed spec
-  via `build-task-spec`. Ends with a `RESULT:` line (`path`, `size`,
-  `reviewed`, `findings`) or a `spec-task:` stop line.
+  via `build-task-spec`. Hands over `path`, `size`,
+  `reviewed` and `findings`, or ends on a `spec-task:` stop line.
 - [plan-task](../plan-task/SKILL.md) — step 4.1: spec → checked plan via
-  `build-task-plan`. Ends with a `RESULT:` line (`path`, `size`, `model`,
-  `findings`) or a `plan-task:` stop line.
+  `build-task-plan`. Hands over `path`, `size`, `model` and
+  `findings`, or ends on a `plan-task:` stop line.
 - [workflows/implement.md](workflows/implement.md) — wave-parallel Implement
   (worktree/merge rules per wave size are in the reference). Exits `complete`
   (result file + per-task results) or `error` (hard stop).
@@ -58,6 +57,13 @@ required output.
 > never ask in plain prose and never call `AskUserQuestion` directly.
 > Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
 > decide output starting `decide:` → surface it and stop.
+
+> **A sub-skill's return is never the end of the turn.** design-task,
+> spec-task, plan-task, decide and review-task finish inside this running
+> skill: the same message that follows their last line carries the next
+> step's tool call. Ending the turn there stalls a `--headless` run, because
+> no user message wakes it. The only turn endings are step 5's report and a
+> stop line.
 
 `$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless` (bare
 boolean flags, no value, either order) — parse and strip both before
@@ -125,10 +131,9 @@ Every pipeline file is session-only, never a repository file:
   (`SPEC_PATH`), `plan-<slug>.md` (`PLAN_PATH`), `implement-<slug>.json`
   (`IMPLEMENT_PATH`), `review-<slug>.json` (`REVIEW_PATH`), `pr-body-<slug>.md`
   (`PR_BODY_PATH`) — record and hand the workflows **absolute paths**, never
-  inlined content. `EXPLORE_PATH` and `DRAFT_PATH` are the `explorePath` and
-  `designPath` fields of design-task's `RESULT` line; `SPEC_PATH` and
-  `PLAN_PATH` are the `path` fields of the spec-task and plan-task `RESULT`
-  lines (the same `spec-<slug>.md` / `plan-<slug>.md` names, derived beside
+  inlined content. `EXPLORE_PATH` and `DRAFT_PATH` are design-task's
+  `explorePath` and `designPath` hand-over values; `SPEC_PATH` and
+  `PLAN_PATH` are the `path` values of spec-task and plan-task (the same `spec-<slug>.md` / `plan-<slug>.md` names, derived beside
   `DRAFT_PATH`).
   The pipeline files `explore-`/`draft-`/`spec-`/`plan-<slug>.md` and
   `implement-`/`review-<slug>.json` are always English, regardless of
@@ -241,22 +246,23 @@ Every pipeline file is session-only, never a repository file:
       sizes, writes and reviews the design, routes its own decisions through
       decide and runs the intent acceptance; that acceptance is the
       pipeline's one human checkpoint on the design.
-      - `RESULT: {…}` → `SIZE` = its `size`, `EXPLORE_PATH` = its
-        `explorePath`, `DRAFT_PATH` = its `designPath`; keep its `findings`
+      - Hand-over values (the last line is no `design-task:` stop line) →
+        `SIZE` = its `size`, `EXPLORE_PATH` = its `explorePath`,
+        `DRAFT_PATH` = its `designPath`; keep its `findings`
         as the design findings and the `Size:` line design-task printed for
         the report (step 5).
         `SIZE` picks the designer model, the planner model and the review level.
         build-task passes it to spec-task, plan-task and review-task as `--size`.
-      - A last line starting `design-task:`, or no `RESULT:` line → surface
+      - A last line starting `design-task:` → surface
         that last line, then stop (nothing is committed yet).
-3. **Spec.** Runs once, after design-task's `RESULT:` line. Invoke
+3. **Spec.** Runs once, after design-task handed over its values. Invoke
    `Skill(skill: "taskflow:spec-task", args: "--size=<SIZE> <DRAFT_PATH>")`
    with step 2's `SIZE`, with `--headless` prepended to `args` when this
    run got `--headless`, and follow it to its last line.
-   - `RESULT: {…}` → `SPEC_PATH` = its `path`; keep its `findings` as the
+   - Hand-over values → `SPEC_PATH` = its `path`; keep its `findings` as the
      spec findings. `"reviewed": false` → note it for the final report
      (step 5): the spec shipped without its completeness/ambiguity gate because the reviewer failed twice.
-   - A last line starting `spec-task:`, or no `RESULT:` line → surface that
+   - A last line starting `spec-task:` → surface that
      last line and `DRAFT_PATH`, then stop (nothing is committed yet).
 4. **Deliver.** Four sub-steps. Plan runs the `taskflow:plan-task` skill.
    Implement and Ship: read the reference, run the script (invocation rules
@@ -266,10 +272,10 @@ Every pipeline file is session-only, never a repository file:
       `Skill(skill: "taskflow:plan-task", args: "--size=<SIZE> <SPEC_PATH>")`
       with step 2's `SIZE`, with `--headless` prepended to `args` when
       this run got `--headless`, and follow it to its last line.
-      `RESULT: {…}` → `PLAN_PATH` = its `path`; keep its `model` as
+      Hand-over values → `PLAN_PATH` = its `path`; keep its `model` as
       `plannerModel` and its `findings` (accepted blocking findings, usually
-      empty) as the plan findings. A last line starting `plan-task:`, or no
-      `RESULT:` line → surface that last line, then stop.
+      empty) as the plan findings. A last line starting `plan-task:` → surface
+      that last line, then stop.
    2. **Implement.** Run the implement script with args
       `{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}`
       (`SCRATCH_DIR` is the session-temp directory from "Session temp files"
@@ -317,14 +323,14 @@ Every pipeline file is session-only, never a repository file:
    abandoned worktrees/branches or left-behind commits for manual cleanup).
 5. **Report.** Terminal step. Report one short summary: the `Size:` line
    design-task printed, the planner model (`plannerModel`, the `model` of
-   plan-task's `RESULT` line), wave layout and
+   plan-task's hand-over values), wave layout and
    per-task results (id, model, status — `waves` and `tasks` from the
    implement return), the `Review level:` line, the review commits and the
    review summary (step 4.3), the collected minor findings (the implement
    return's `minorFindings`, design — the `findings` of design-task's
-   `RESULT` line — and spec — the `findings` of spec-task's `RESULT` line),
+   hand-over values — and spec — the `findings` of spec-task's hand-over values),
    the plan findings
-   (the `findings` of plan-task's `RESULT` line: blocking findings the user
+   (the `findings` of plan-task's hand-over values: blocking findings the user
    accepted), and the `ship` outcome from the ship
    return (PR/MR url, CI status; on `ci_failed`/`blocked` state plainly what
    the human must pick up) — or "PR/MR skipped at the user's request".

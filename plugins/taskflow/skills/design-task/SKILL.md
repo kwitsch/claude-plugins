@@ -14,7 +14,7 @@ allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent"]
 Explores the repository for a task prompt, sizes the task and writes a
 reviewed design draft with the workflow script `taskflow:build-task-design`,
 routes every block of that script through `taskflow:decide`, has the design
-accepted and ends with one `RESULT:` line. Contract:
+accepted and ends with its hand-over values (step 8). Contract:
 `[--headless] <task prompt>`. build-task calls it as its step 2. This skill
 runs inline: it calls the Workflow, Skill and Agent tools and must keep their
 results, so never run it as a forked context.
@@ -39,7 +39,7 @@ report the args error instead.
 > last line and stop.
 
 Every stop below ends with one last line starting `design-task: ` and no
-`RESULT:` line. A stop after at least one workflow return appends
+hand-over values. A stop after at least one workflow return appends
 ` (explore: <EXPLORE_PATH>, size: <SIZE>, draft: <DRAFT_PATH>)` to that line.
 The exploration and draft files stay on disk.
 
@@ -238,10 +238,8 @@ checkpoint on the design.
 ## 8. Result
 
 With `HEADLESS`, first repeat every `Decided ...` line that decide printed in
-this invocation. The last line is exactly one plain-text line:
+this invocation. Print no `RESULT:` line and no JSON: the values below stay in this skill's state and the caller reads them from this conversation. Close with one plain sentence (`design-task done: ...`) and continue straight into the caller's next step in the same turn; this sentence is not the end of the turn.
 
-`RESULT: {"explorePath": "<EXPLORE_PATH>", "size": "<SIZE>", "designPath": "<DRAFT_PATH>", "findings": [{"severity": "minor", "description": "<description>"}, ...]}`
-
-`findings` = `FINDINGS`: the last `complete` workflow return's
-`minorFindings`, `[]` when the workflow never completed. It is a real JSON
-array, never `[object Object]`.
+Hand-over values: `explorePath` = `EXPLORE_PATH`, `size` = `SIZE`, `designPath` =
+`DRAFT_PATH`, `findings` = `FINDINGS` (the last `complete` workflow return's
+`minorFindings`, `[]` when the workflow never completed).

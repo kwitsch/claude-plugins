@@ -15,7 +15,7 @@ Turns the approved design draft at the given absolute path into a reviewed
 spec next to it. It runs the workflow script `taskflow:build-task-spec`,
 routes every conflict and every blocking finding left after the correction
 round through `taskflow:decide`, accepts the spec at size `L`/`XL` and ends
-with one `RESULT:` line. Contract:
+with its hand-over values (step 6). Contract:
 `[--headless] [--size=S|M|L|XL] <absolute input path>`. build-task calls it as
 its step 3. This skill runs inline: it calls the Workflow and Skill tools and
 must keep their results, so never run it as a forked context.
@@ -40,7 +40,7 @@ report the args error instead.
 > last line and stop.
 
 Every stop below ends with one last line starting `spec-task: ` and no
-`RESULT:` line. Input and output files stay on disk.
+hand-over values. Input and output files stay on disk.
 
 ## 1. Parse
 
@@ -178,10 +178,8 @@ Branch on `status`:
 ## 6. Result
 
 With `HEADLESS`, first repeat every `Decided ...` line that decide printed in
-this invocation. The last line is exactly one plain-text line:
+this invocation. Print no `RESULT:` line and no JSON: the values below stay in this skill's state and the caller reads them from this conversation. Close with one plain sentence (`spec-task done: ...`) and continue straight into the caller's next step in the same turn; this sentence is not the end of the turn.
 
-`RESULT: {"path": "<OUTPUT_PATH>", "size": "<SIZE>", "reviewed": <REVIEWED>, "findings": [{"severity": "<severity>", "description": "<description>"}, ...]}`
-
-`reviewed` is the JSON boolean `true` or `false`. `findings` = the last
-`complete` return's `minorFindings` plus any accepted blocking findings. It is
-a real JSON array, never `[object Object]`.
+Hand-over values: `path` = `OUTPUT_PATH`, `size` = `SIZE`, `reviewed` = `REVIEWED`
+(a boolean), `findings` = the last `complete` return's `minorFindings` plus any
+accepted blocking findings.
