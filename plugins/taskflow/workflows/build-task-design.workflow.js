@@ -288,21 +288,18 @@ async function runExplore() {
   phase("Scout");
   log("Explore path: " + (USE_GRAPHMIND ? "graphmind MCP tools" : "Explore agent"));
 
-  const scoutPrompt = `${NO_NARRATION}\n\nYou are a read-only scout. Task to be designed:\n${TASK}\n
+  const scoutPrompt = `${NO_NARRATION}\n\nYou are a read-only scout (never edit anything). Task to be designed:\n${TASK}\n
 Survey the repository just enough to answer:
 1. subsystems — the 1-${MAX_PARALLEL_EXPLORES} lenses an explorer should each dig into
    (name: a short lens name of a few words, used as the job label and section
    header; focus: one line on what to find there). For a single-subsystem
    task, return exactly one subsystem covering the whole task.
-Do not design anything. Structured output only.`;
+Do not design anything. Structured output only.${gmHint("to survey the repository's modules", JSON.stringify(REPO))}`;
 
-  const scout = await agent(scoutPrompt, {
-    label: "scout",
-    phase: "Scout",
-    schema: SCOUT_SCHEMA,
-    model: MODELS.scout,
-    agentType: "Explore",
-  });
+  // Under graphmind the scout runs as a default subagent (like the graphmind explorers) so it can load the graphmind
+  // tools; its prompt keeps it read-only. Without graphmind it stays on the built-in read-only Explore agent.
+  const scoutOpts = { label: "scout", phase: "Scout", schema: SCOUT_SCHEMA, model: MODELS.scout };
+  const scout = await agent(scoutPrompt, USE_GRAPHMIND ? scoutOpts : { ...scoutOpts, agentType: "Explore" });
   if (!scout) return { stage: "Scout", error: "scout returned no result" };
 
   // Dedup WITHIN this single scout response (trim+lowercase exact-match key) — a

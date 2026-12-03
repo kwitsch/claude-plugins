@@ -6,7 +6,7 @@ description: >-
   --headless lets the advisor tool or the taskflow:decider agent decide.
   Invoked by those skills with a JSON argument; not for direct use.
 argument-hint: "[--headless] <JSON: {content, questions}>"
-allowed-tools: ["AskUserQuestion", "Agent"]
+allowed-tools: ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]
 ---
 
 # decide — one decision step for taskflow's skills
@@ -45,8 +45,14 @@ Then step 6.
 
 ## 4. Headless: advisor
 
-The advisor is available exactly when a tool named `advisor` is in your tool
-list. Not available → step 5 for all questions.
+First read the environment once: `ToolSearch(query: "select:mcp__taskflow__get-environment")`,
+then call `mcp__taskflow__get-environment` with no input; its result is one
+JSON object of booleans, `ENV`. Tool missing, a refusal, or a result that is
+not a JSON object ⇒ `ENV` = `{}`. This call never stops the decision.
+
+The advisor is available exactly when `ENV.advisor === true` (an
+`advisorModel` is set in the settings). Not available → step 5 for all
+questions.
 
 Available: output one plain-text message that lists each question with its
 `id`, its numbered options and its `context`, followed by the line
@@ -60,8 +66,11 @@ question without a clear pick → step 5 for exactly those questions.
 
 ## 5. Headless: decider agent
 
+`GRAPHMIND = ENV.graphmind === true` (`ENV` from step 4, `false` when it is
+`{}`).
+
 Call
-`Agent(subagent_type: "taskflow:decider", description: "Headless decision", prompt: <JSON object {"content", "questions"} with the content and only the remaining questions>)`.
+`Agent(subagent_type: "taskflow:decider", description: "Headless decision", prompt: <JSON object {"content", "questions"} with the content and only the remaining questions, plus "graphmind": true when GRAPHMIND>)`.
 Its final message is a JSON array `[{"id", "answer", "reason"}]`. An entry
 counts when its `id` is one of the asked ids and its `answer` is non-empty;
 an answer equal to an option text is that option, any other string is a

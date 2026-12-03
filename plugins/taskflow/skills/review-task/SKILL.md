@@ -17,8 +17,9 @@ Guarantees a fully committed branch, then runs the workflow script
 `taskflow:review-task-stages` over every change of the current branch
 against its base: Simplify (Claude Code's bundled `simplify` skill, one
 commit), Review (read-only jobs in parallel: the bundled `code-review` at a
-depth derived from the task size, plus `ponytail:ponytail-review` and the
-CodeRabbit CLI when `mcp__taskflow__get-environment` reports them), Organize
+depth derived from the task size, plus `ponytail:ponytail-review`,
+`chisle:chisle-review` and the CodeRabbit CLI when
+`mcp__taskflow__get-environment` reports them), Organize
 (dedupe, severity, and with `--spec` a check of every fix against the spec)
 and Fix (applies the findings, commits, rereviews; at most 2 rounds). The
 workflow never applies a fix that would contradict the spec: this skill puts
@@ -121,12 +122,12 @@ Print one line `Review level: <level> (size <X>)`.
 
 `ToolSearch(query: "select:mcp__taskflow__get-environment")`, then call
 `mcp__taskflow__get-environment` with no input. Its result is one JSON
-object of four booleans, `jevApi`, `graphmind`, `ponytail` and
-`coderabbit`; that object is `ENV`. Tool missing, a refusal, or text that is
-not such an object → `ENV` = all four `false`, and note "get-environment
+object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,
+`chisle` and one more flag this skill ignores; that object is `ENV`. Tool missing, a refusal, or text that is
+not such an object → `ENV` = all six `false`, and note "get-environment
 unavailable: only the code-review job runs" for the report. Print one line:
 
-`Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>`
+`Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>`
 
 ## 8. Workflow
 

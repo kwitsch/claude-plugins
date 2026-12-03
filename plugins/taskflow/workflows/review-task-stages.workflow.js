@@ -20,7 +20,7 @@
 //   BRANCH    — current branch (`git branch --show-current`)
 //   LEVEL     — code-review level: medium | high | xhigh | max
 //   SPEC_PATH — absolute spec path, or "" (no spec check)
-//   ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit }
+//   ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit, chisle }
 //   REPO_PATH — absolute repository root (`git rev-parse --show-toplevel`)
 //   FINDINGS  — MODE "fix" only: non-empty array of finding objects as a full run returned them
 //
@@ -38,7 +38,7 @@ export const meta = {
   description: "Branch review: simplify → parallel read-only review jobs → organize (dedupe, severity, spec check) → fix with rereview (at most 2 rounds)",
   phases: [
     { title: "Simplify", detail: "Bundled simplify skill, one commit" },
-    { title: "Review", detail: "Read-only jobs in parallel: code-review always, ponytail-review and CodeRabbit when available" },
+    { title: "Review", detail: "Read-only jobs in parallel: code-review always, ponytail-review, chisle-review and CodeRabbit when available" },
     { title: "Organize", detail: "Dedupe, severity, dismissals; with a spec, every fix and the simplify commit checked against it" },
     { title: "Fix", detail: "Fixer commit and rereview; at most 2 rounds" },
   ],
@@ -85,6 +85,7 @@ const MODELS = {
   simplifier: "sonnet", // runs the bundled simplify skill and commits
   codeReviewer: "opus", // runs the bundled code-review skill, findings only
   ponytail: "sonnet", // runs the ponytail-review skill, findings only
+  chisle: "sonnet", // runs the chisle-review skill, findings only
   coderabbitReviewer: "haiku", // runs the CodeRabbit CLI and maps its NDJSON
   organizer: "opus", // dedupe, verification, severity
   specChecker: "sonnet", // compares fixes with the spec
@@ -215,6 +216,15 @@ You run the review job "ponytail-review" on branch ${BRANCH} (base ${BASE}) in $
 Run Skill(skill: "ponytail:ponytail-review", args: "the changes of git diff ${BASE}...HEAD") and follow it to its end. Collect every finding it reports (over-engineering, missed reuse, needless code).
 ${READ_ONLY}
 Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The Skill tool answering "Unknown skill" or otherwise reporting \`ponytail:ponytail-review\` as not available → status "skipped", reason "ponytail-review skill not loaded in this session", findings []. The skill erroring otherwise, or returning only a completion message such as "Skill execution completed" without a findings report → status "failed" with the reason, findings [].
+${BASH_SHAPE_HINT}`;
+
+const chislePrompt = () =>
+  `${NO_NARRATION}${gmHint("to check the changed code's callers and existing helpers")}
+
+You run the review job "chisle-review" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.
+Run Skill(skill: "chisle:chisle-review", args: "the changes of git diff ${BASE}...HEAD") and follow it to its end. Collect every finding it reports (its report lists one finding per line; map each to the fields below).
+${READ_ONLY}
+Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The Skill tool answering "Unknown skill" or otherwise reporting \`chisle:chisle-review\` as not available → status "skipped", reason "chisle-review skill not loaded in this session", findings []. The skill erroring otherwise, or returning only a completion message such as "Skill execution completed" without a findings report → status "failed" with the reason, findings [].
 ${BASH_SHAPE_HINT}`;
 
 const coderabbitPrompt = () =>
@@ -473,6 +483,7 @@ if (MODE === "full") {
   const jobs = [
     { source: "code-review", model: MODELS.codeReviewer, prompt: codeReviewPrompt() },
     ...(flag("ponytail") ? [{ source: "ponytail-review", model: MODELS.ponytail, prompt: ponytailPrompt() }] : []),
+    ...(flag("chisle") ? [{ source: "chisle-review", model: MODELS.chisle, prompt: chislePrompt() }] : []),
     ...(flag("coderabbit") ? [{ source: "coderabbit", model: MODELS.coderabbitReviewer, prompt: coderabbitPrompt() }] : []),
   ];
   const outs = await parallel(jobs.map((j) => () => (j.source === "code-review" ? codeReview(j.prompt) : run(j.prompt, reviewerOpts(j.source, "Review", REVIEW_RESULT, j.model)))));
@@ -484,6 +495,7 @@ if (MODE === "full") {
     raw.push(...found.map((f) => ({ ...f, source: j.source })));
   });
   if (!flag("ponytail")) reviews.push({ source: "ponytail-review", status: "skipped", reason: "not available (get-environment)", count: 0 });
+  if (!flag("chisle")) reviews.push({ source: "chisle-review", status: "skipped", reason: "not available (get-environment)", count: 0 });
   if (!flag("coderabbit")) reviews.push({ source: "coderabbit", status: "skipped", reason: "not available (get-environment)", count: 0 });
   log("Review: " + reviews.map((r) => r.source + " " + r.status + " (" + r.count + ")").join(", "));
   if (reviews[0].status !== "ok") return { status: "error", stage: "review", error: "the code-review job " + reviews[0].status + ": " + reviews[0].reason };

@@ -218,7 +218,8 @@ let prText = !filesOk ? null : await agent(
     + PR_BODY_PATH
     + "\n"
     + "Return the title inline and bodyPath set to exactly that path (do not return\n"
-    + "the body text). Structured output only.",
+    + "the body text). Structured output only."
+    + gmHint("to look up the changed symbols the PR body describes", JSON.stringify(REPO)),
   prOpts,
 );
 if (prText === null && filesOk) {
@@ -233,7 +234,8 @@ if (prText === null && filesOk) {
       + CONTEXT_FILES
       + "\nWrite the body to "
       + PR_BODY_PATH
-      + " with the Write tool (Read it first if it already exists); then return bodyPath = that path with the title inline.",
+      + " with the Write tool (Read it first if it already exists); then return bodyPath = that path with the title inline."
+      + gmHint("to look up the changed symbols the PR body describes", JSON.stringify(REPO)),
     { ...prOpts, label: "pr-author:retry" },
   );
 }

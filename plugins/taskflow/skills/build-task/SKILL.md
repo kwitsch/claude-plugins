@@ -8,7 +8,7 @@ description: >-
   and plan steps, conflicts and unresolved blocking findings, via the
   decide skill (AskUserQuestion, or with --headless the advisor or a decider agent).
 argument-hint: "[--skip-branch-check] [--headless] [task-description]"
-allowed-tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash", "Workflow", "AskUserQuestion", "ToolSearch", "EnterWorktree", "Skill", "Agent"]
+allowed-tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash", "Workflow", "AskUserQuestion", "ToolSearch", "EnterWorktree", "Skill", "Agent", "mcp__taskflow__get-environment"]
 ---
 
 # build-task
@@ -226,18 +226,18 @@ Every pipeline file is session-only, never a repository file:
    scripts (step 4) fail loud with `stage:'args'` on an empty `REPO_PATH`
    whenever graphmind is available.
 2. **Design.** Two sub-steps.
-   1. **Tool probes.** Probe once whether graphmind is usable for this
-      checkout: (a) `ToolSearch(query: "select:mcp__graphmind__gm_search")` —
-      the tool's schema present in the result; and (b) run `graphmind which`
-      via Bash — exit 0 (it prints the registered project slug; exit 1 when
-      the checkout is not registered). Both ⇒ `GRAPHMIND_AVAILABLE = true`; no
-      schema, `graphmind` not found, or exit 1 ⇒ `false`. Compute this once
-      per `build-task` invocation and reuse the same value for the step 4 calls (a value held in this running skill — never written to
-      a file; no cross-run caching). Then
-      `ToolSearch(query: "select:mcp__jev-api__request")`. Schema returned ⇒
-      `JEV_AVAILABLE = true` (tool availability only), otherwise `false`;
-      hold it like `GRAPHMIND_AVAILABLE`. design-task probes graphmind
-      itself for its own script.
+   1. **Tool probes.** Read the environment once:
+      `ToolSearch(query: "select:mcp__taskflow__get-environment")`, then call
+      `mcp__taskflow__get-environment` with no input. Its result is one JSON
+      object of booleans, `ENV`. `GRAPHMIND_AVAILABLE = ENV.graphmind === true`
+      (graphmind's tools are listed and this checkout is registered with
+      graphmind; the tool checks both) and `JEV_AVAILABLE = ENV.jevApi === true`
+      (tool availability only). Tool missing, a refusal, or a result that is
+      not a JSON object ⇒ both `false`. An empty `REPO_PATH` (step 1) ⇒
+      `GRAPHMIND_AVAILABLE = false`. Compute this once per `build-task`
+      invocation and reuse the same values for the step 4 calls (values held
+      in this running skill — never written to a file; no cross-run caching).
+      design-task reads get-environment itself for its own script.
    2. **design-task.** Invoke
       `Skill(skill: "taskflow:design-task", args: "<task text>")` with
       the task text (what remains after the flags, not the flags themselves) as `<task text>`,

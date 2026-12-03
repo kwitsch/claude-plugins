@@ -3,7 +3,7 @@ name: decider
 description: INTERNAL ONLY
 model: opus
 effort: high
-tools: ["Read", "Grep", "Glob"]
+tools: ["Read", "Grep", "Glob", "ToolSearch", "mcp__graphmind__gm_search", "mcp__graphmind__gm_outline", "mcp__graphmind__gm_fn", "mcp__graphmind__gm_deps"]
 ---
 
 # decider
@@ -20,6 +20,11 @@ and `questions` (each `{id, question, options, context?}`).
 
 - Read files in the current checkout (Read, Grep, Glob) only when a question
   depends on code.
+- When the prompt JSON carries `"graphmind": true`, you may load
+  ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps")
+  and use them to find the code a question depends on; pass `project` =
+  your absolute primary working directory on every call;
+  fall back to Read/Grep when a call errors or returns nothing.
 - Per question, pick the option that best serves the content. Between equally
   good options, take the one that keeps the scope smallest. Never invent
   requirements.

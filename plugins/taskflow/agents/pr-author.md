@@ -2,7 +2,7 @@
 name: pr-author
 description: INTERNAL ONLY
 model: haiku
-tools: ["Read", "Write", "Grep", "Glob", "Bash"]
+tools: ["Read", "Write", "Grep", "Glob", "Bash", "ToolSearch", "mcp__graphmind__gm_search", "mcp__graphmind__gm_outline", "mcp__graphmind__gm_fn", "mcp__graphmind__gm_deps"]
 ---
 
 # pr-author

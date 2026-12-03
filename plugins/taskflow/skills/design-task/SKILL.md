@@ -6,7 +6,7 @@ description: >-
   task prompt; returns the explore path, the size and the design path.
   Invoked by build-task; not for direct use.
 argument-hint: "[--headless] <task prompt>"
-allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent"]
+allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent", "mcp__taskflow__get-environment"]
 ---
 
 # design-task — task prompt to approved design
@@ -57,13 +57,14 @@ first word). Empty → last line `design-task: missing task prompt`, stop.
    fails → `REPO_PATH` = `''`.
 2. `BASE_BRANCH` = short name from `git symbolic-ref refs/remotes/origin/HEAD`,
    fallback `main`.
-3. Graphmind probe, once: (a) `ToolSearch(query: "select:mcp__graphmind__gm_search")`
-   — the tool's schema present in the result; and (b) `graphmind which` via
-   Bash — exit 0 (it prints the registered project slug; exit 1 when the
-   checkout is not registered). Both, and a non-empty `REPO_PATH` ⇒
-   `GRAPHMIND_AVAILABLE = true`; no schema, `graphmind` not found, exit 1 or an
-   empty `REPO_PATH` ⇒ `false`. Hold the value for every workflow run and
-   designer dispatch of this invocation; never write it to a file.
+3. Environment, once: `ToolSearch(query: "select:mcp__taskflow__get-environment")`,
+   then call `mcp__taskflow__get-environment` with no input; its result is one
+   JSON object of booleans, `ENV`. `GRAPHMIND_AVAILABLE = ENV.graphmind === true`
+   (graphmind's tools are listed and this checkout is registered with
+   graphmind; the tool checks both) and a non-empty `REPO_PATH`; tool missing,
+   a refusal, a result that is not a JSON object, or an empty `REPO_PATH` ⇒
+   `false`. Hold the value for every workflow run and designer dispatch of
+   this invocation; never write it to a file.
 4. Directory: `<session scratchpad>/build-task/` from your system prompt's
    scratchpad directory (create the subfolder), the same directory build-task
    uses. Pipeline files are written by agents with the Write tool, and only the

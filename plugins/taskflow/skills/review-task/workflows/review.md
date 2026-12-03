@@ -24,22 +24,22 @@ Agents: the review, organize, spec-check and rereview jobs run as
 inline prompts with all tools. The code-review job runs without a schema: it
 answers one JSON object that the script parses fail-closed and dispatches once
 more unless the first answer is a parsed `ok` (unparsable, completion-only or
-`failed`); the second answer is final. The other jobs keep their schemas. The
-simplify and ponytail jobs count a skill that returns only a completion message
-(such as "Skill execution completed") as failed.
+`failed`); the second answer is final. The other jobs keep their schemas.
+The simplify, ponytail and chisle jobs count a skill that returns only a
+completion message (such as "Skill execution completed") as failed.
 
 ## Parameters (`args` object)
 
-| Key         | Type   | Required   | Meaning                                                                                                                                               |
-| :---------- | :----- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MODE`      | string | yes        | `full`: all four stages. `fix`: only the Fix stage over `FINDINGS`                                                                                    |
-| `BASE`      | string | yes        | Base ref; the branch diff is `git diff <BASE>...HEAD`                                                                                                 |
-| `BRANCH`    | string | yes        | The current branch                                                                                                                                    |
-| `LEVEL`     | string | yes        | code-review level: `medium`, `high`, `xhigh` or `max`                                                                                                 |
-| `ENV`       | object | yes        | get-environment's result `{jevApi, graphmind, ponytail, coderabbit}` (booleans); `ponytail` and `coderabbit` add review jobs, `graphmind` adds a hint |
-| `REPO_PATH` | string | yes        | Absolute repository root                                                                                                                              |
-| `SPEC_PATH` | string | no         | Absolute spec path; `""` (default) skips the spec check                                                                                               |
-| `FINDINGS`  | array  | `fix` only | Non-empty array of finding objects as a `full` run returned them in `specFindings`                                                                    |
+| Key         | Type   | Required   | Meaning                                                                                                                                                                 |
+| :---------- | :----- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MODE`      | string | yes        | `full`: all four stages. `fix`: only the Fix stage over `FINDINGS`                                                                                                      |
+| `BASE`      | string | yes        | Base ref; the branch diff is `git diff <BASE>...HEAD`                                                                                                                   |
+| `BRANCH`    | string | yes        | The current branch                                                                                                                                                      |
+| `LEVEL`     | string | yes        | code-review level: `medium`, `high`, `xhigh` or `max`                                                                                                                   |
+| `ENV`       | object | yes        | get-environment's result `{jevApi, graphmind, ponytail, coderabbit, chisle}` (booleans); `ponytail`, `chisle` and `coderabbit` add review jobs, `graphmind` adds a hint |
+| `REPO_PATH` | string | yes        | Absolute repository root                                                                                                                                                |
+| `SPEC_PATH` | string | no         | Absolute spec path; `""` (default) skips the spec check                                                                                                                 |
+| `FINDINGS`  | array  | `fix` only | Non-empty array of finding objects as a `full` run returned them in `specFindings`                                                                                      |
 
 Guards (`status: 'error', stage: 'args'`, before any agent): a missing
 required key, `MODE` other than `full`/`fix`, `LEVEL` outside
@@ -58,7 +58,7 @@ one of `critical`, `major`, `minor`, `trivial`.
 | Stage      | Mode                                     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | :--------- | :--------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Simplify` | full                                     | One inline job runs the bundled `simplify` skill and commits `Simplify branch changes`. `failed` is recorded; the run goes on                                                                                                                                                                                                                                                                                                                                                                             |
-| `Review`   | full                                     | Read-only jobs in parallel: `code-review` at `LEVEL` (always; first answer not `ok`: one re-dispatch), `ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`), `coderabbit` (`ENV.coderabbit`; a rate limit, allowance or auth refusal is `skipped`). Findings only, no fixes, no credits                                                                                                                                                                                   |
+| `Review`   | full                                     | Read-only jobs in parallel: `code-review` at `LEVEL` (always; first answer not `ok`: one re-dispatch), `ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`), `chisle-review` (`ENV.chisle`; the skill not loaded in the session is `skipped`), `coderabbit` (`ENV.coderabbit`; a rate limit, allowance or auth refusal is `skipped`). Findings only, no fixes, no credits                                                                                                 |
 | `Organize` | full, and the new findings of a rereview | Checks the tree is clean; reports the branch and the HEAD and `BRANCH` commits (a different branch or a detached HEAD away from the `BRANCH` tip stops the run); merges duplicates, verifies, rates severity, dismisses false positives and findings outside the diff. With `SPEC_PATH`: spec-check jobs of 8 findings each, the first also checks the simplify commit; a failed job counts its findings as spec conflicts                                                                                |
 | `Fix`      | both                                     | At most 2 rounds of fixer (commit `Apply review fixes`; it re-attaches HEAD only when it is detached at the `BRANCH` tip, and edits and commits nothing when HEAD is not on `BRANCH`) and rereview of `git diff <pre>..HEAD`. Leftovers go to `unresolved`. A non-empty fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved. A valid commit with an invalid `pre` is rejected ("no valid pre commit"). |
 
@@ -104,7 +104,7 @@ In `fix` mode a spec conflict that a rereview finds goes to `fix.unresolved`
   simplify job (`dirty`); the organize job's clean-tree check ignores exactly
   those paths, so a failed simplify commit does not end the run as a review
   job's stray edit. The fixer's `git add -A` commit takes them along.
-- Models: `MODELS` in the script (simplifier, ponytail job, spec checker and
-  fixer on `sonnet`; code reviewer, organizer and rereviewer on `opus`; the
-  coderabbit job on `haiku`). The code-review job's re-dispatch uses the same
+- Models: `MODELS` in the script (simplifier, ponytail and chisle jobs, spec checker and
+  fixer on `sonnet`; code reviewer, organizer and
+  rereviewer on `opus`; the coderabbit job on `haiku`). The code-review job's re-dispatch uses the same
   model (`MODELS.codeReviewer`), agent and level; no new parameter.

@@ -6,7 +6,7 @@ description: >-
   and --size=S|M|L|XL and returns the plan path. Invoked by build-task; not
   for direct use.
 argument-hint: "[--headless] [--size=S|M|L|XL] <spec path>"
-allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-task"]
+allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-task", "mcp__taskflow__get-environment"]
 ---
 
 # plan-task — approved spec to checked plan
@@ -87,13 +87,15 @@ trailing `.md` and with one leading `spec-` stripped. `OUTPUT_PATH` =
 
 Once per invocation; the values stay in this running skill, never in a file.
 
-- `GRAPHMIND_AVAILABLE` = `true` when `ToolSearch(query: "select:mcp__graphmind__gm_search")`
-  returns the tool's schema AND `graphmind which` (Bash) exits 0; otherwise
-  `false` (no schema, `graphmind` not found, or exit 1).
+- `ToolSearch(query: "select:mcp__taskflow__get-environment")`, then call
+  `mcp__taskflow__get-environment` with no input; its result is one JSON
+  object of booleans, `ENV`. Tool missing, a refusal, or a result that is
+  not a JSON object ⇒ `GRAPHMIND_AVAILABLE` and `JEV_AVAILABLE` both `false`.
+- `GRAPHMIND_AVAILABLE` = `ENV.graphmind === true` (graphmind's tools are
+  listed and this checkout is registered with graphmind; the tool checks both).
 - `REPO_PATH` = output of `git rev-parse --show-toplevel` (Bash). The command
   fails → `REPO_PATH` = `''` and `GRAPHMIND_AVAILABLE` = `false`.
-- `JEV_AVAILABLE` = `true` when `ToolSearch(query: "select:mcp__jev-api__request")`
-  returns the tool's schema; otherwise `false`.
+- `JEV_AVAILABLE` = `ENV.jevApi === true`.
 
 ## 5. Run the plan script
 
