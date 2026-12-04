@@ -199,7 +199,7 @@ You run the Simplify stage of a branch review on branch ${BRANCH} in ${REPO_PATH
 4. dirty: the paths \`git status --porcelain\` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.
 ${BASH_SHAPE_HINT}`;
 
-// no schema: a schema'd fork answered into StructuredOutput and returned no report; parsed in parseReview, see the review-task wiki page
+// no schema: a schema'd fork answered into StructuredOutput and returned no report; parsed in parseReview
 const codeReviewPrompt = () =>
   `${NO_NARRATION}${gmHint("to check callers and signatures of the changed code")}
 
@@ -325,7 +325,7 @@ async function codeReview(prompt) {
 }
 const unresolvedOf = (f, reason) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason });
 
-// Self-reported commits are checked, not trusted: live fixers reported "" and "placeholder" (review-task wiki page).
+// Self-reported commits are checked, not trusted: live fixers reported "" and "placeholder".
 const COMMIT_RE = /^[0-9a-f]{7,64} \S/;
 const PRE_RE = /^[0-9a-f]{7,64}$/;
 // kind "ok": "<hash> <subject>"; "none": absent or empty; "bad": anything else (it may hide a real commit).
