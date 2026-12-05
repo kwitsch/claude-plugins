@@ -2,7 +2,7 @@
 name: ci-monitor
 description: INTERNAL ONLY
 model: haiku
-tools: ["Bash", "ToolSearch", "mcp__jev-api__request"]
+tools: ["Bash", "ToolSearch", "mcp__plugin_jev-api_jev__request"]
 ---
 
 # ci-monitor
