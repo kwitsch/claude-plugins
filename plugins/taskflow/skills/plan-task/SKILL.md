@@ -38,6 +38,8 @@ report the args error instead.
 > Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
 > decide output starting `decide:` → print `plan-task: <that output>` as the
 > last line and stop.
+> A decide return is never the end of the turn: the same message carries the
+> next step (a tool call, or the last line of this skill).
 
 Every stop below ends with one last line starting `plan-task: ` and no
 hand-over values. Input and output files stay on disk.

@@ -53,6 +53,8 @@ review-task's own decision point is step 9: spec conflicts of the simplify
 commit and of review findings. The workflow's agents never ask: they take
 the conservative choice and report it. A decide output starting `decide:` →
 note it for the report and continue as step 9 says.
+A decide return is never the end of the turn: the same message carries the
+next step (a tool call, or step 12's report).
 
 ## 1. Parse arguments
 

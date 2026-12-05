@@ -57,6 +57,8 @@ required output.
 > never ask in plain prose and never call `AskUserQuestion` directly.
 > Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
 > decide output starting `decide:` → surface it and stop.
+> A decide return is never the end of the turn: the same message carries the
+> next step's tool call.
 
 > **A sub-skill's return is never the end of the turn.** design-task,
 > spec-task, plan-task, decide and review-task finish inside this running

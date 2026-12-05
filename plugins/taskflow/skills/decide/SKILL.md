@@ -12,8 +12,9 @@ allowed-tools: ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-en
 # decide — one decision step for taskflow's skills
 
 Runs inline in the caller's conversation (never `context: fork`): the advisor
-must see the content, and the caller reads this skill's last line. It asks 1
-to 4 questions at once and always ends with one `DECISIONS:` line.
+must see the content, and the caller reads the `DECISIONS:` line and carries on
+with its own steps. It asks 1 to 4 questions at once and always ends with one
+`DECISIONS:` line.
 
 ## 1. Parse
 
@@ -83,10 +84,15 @@ unattended run, and in `claude -p` it is disabled.
 
 ## 6. Output
 
-The last lines, plain text:
+Print these lines as plain text:
 
 - headless only, one line per question:
   `Decided <id>: <answer> (<BY>: <reason>)`
 - always, as the final line:
   `DECISIONS: [{"id": "<id>", "answer": "<answer>"}, ...]` — a real JSON
   array in question order, never `[object Object]`.
+
+These lines are never the end of the turn: the caller's next step follows in
+the same message, as a tool call or the caller's own last line. Ending the turn
+after the `DECISIONS:` line stalls a `--headless` run, because no user message
+wakes it, and an interactive run waits for the user to type.

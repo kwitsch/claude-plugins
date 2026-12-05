@@ -37,6 +37,8 @@ report the args error instead.
 > Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
 > decide output starting `decide:` → print `design-task: <that output>` as the
 > last line and stop.
+> A decide return is never the end of the turn: the same message carries the
+> next step (a tool call, or the last line of this skill).
 
 Every stop below ends with one last line starting `design-task: ` and no
 hand-over values. A stop after at least one workflow return appends
