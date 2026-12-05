@@ -1,7 +1,7 @@
 {
   "name": "jevfort",
-  "version": "0.14.6",
-  "description": "Lets Jev take routine steps and pick each turn's effort for you (needs the jev-api plugin).",
+  "version": "0.15.0",
+  "description": "Lets Jev answer simple prompts itself, pick each turn's effort and compact an idle chat before its cache expires.",
   "author": {
     "name": "Kwitsch"
   },
@@ -28,22 +28,10 @@
       "description": "With effort routing on, also re-estimate the effort at every later Opus/Sonnet step that goes to the model, judging only the steps since Jev's last effort answer in this turn; an uncertain estimate falls back to the turn's first estimate, or to your session effort when the turn has none. Haiku/Fable keep one effort per turn (an effort change would rewrite their prompt cache). Each such step may wait up to 4 seconds for Jev.",
       "default": false
     },
-    "takeSteps": {
-      "type": "boolean",
-      "title": "Take steps",
-      "description": "Let Jev make routine tool calls (Read, git, project scripts) instead of Claude.",
-      "default": true
-    },
-    "takeThreshold": {
-      "type": "number",
-      "title": "Take threshold",
-      "description": "Minimum probability for Jev to take a step itself.",
-      "default": 0.85
-    },
     "subagents": {
       "type": "boolean",
       "title": "Subagents",
-      "description": "Also route effort inside subagent loops, and take steps there when takeOnlyForBypass is off.",
+      "description": "Also route effort inside subagent loops.",
       "default": true
     },
     "bypass": {
@@ -73,10 +61,10 @@
     "autoCompactPercent": {
       "type": "number",
       "title": "Auto-compact from context fill (%)",
-      "description": "When the prompt cache has gone cold and the context is at least this full, the idle chat is compacted by itself. 0 turns it off.",
+      "description": "When the prompt cache is about to expire (10 minutes left, or already cold) and the context is at least this full, the idle chat is compacted by itself. 0 turns it off.",
       "min": 0,
       "max": 100,
-      "default": 60
+      "default": 20
     },
     "taskCompactPercent": {
       "type": "number",
@@ -93,12 +81,6 @@
       "min": 0,
       "max": 100,
       "default": 95
-    },
-    "takeOnlyForBypass": {
-      "type": "boolean",
-      "title": "Take steps only for whole-turn answers",
-      "description": "Jev takes a step only when the whole prompt is one read-only action it can answer without Claude. Off: Jev may also take routine steps inside longer turns (measured to add turns without saving cost).",
-      "default": true
     },
     "minEffort": {
       "type": "string",
