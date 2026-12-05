@@ -92,6 +92,24 @@
         ]
       }
     ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "statusMessage": "universal-lint: tracking the subagent",
+            "server": "plugin:universal-lint:lint",
+            "tool": "subagent_started",
+            "timeout": 10,
+            "input": {
+              "cwd": "${cwd}",
+              "session_id": "${session_id}",
+              "agent_id": "${agent_id}"
+            }
+          }
+        ]
+      }
+    ],
     "SubagentStop": [
       {
         "hooks": [
