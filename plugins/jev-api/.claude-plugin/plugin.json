@@ -1,29 +1,14 @@
 {
   "name": "jev-api",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "description": "Lets Claude put yes/no, choice and score questions about a text to TypeSafe's Jev System One in one request.",
   "author": {
     "name": "Kwitsch"
   },
   "keywords": [
-    "mods",
-    "hooks",
+    "mcp",
     "typesafe",
     "jev",
     "tools"
-  ],
-  "userConfig": {
-    "timeout": {
-      "type": "number",
-      "title": "Timeout",
-      "description": "HTTP timeout of one System One request in seconds, at most 30, used when a tool call gives no valid timeout of its own (invalid or unset: 20).",
-      "default": 20
-    },
-    "overflow": {
-      "type": "string",
-      "title": "Overflow",
-      "description": "What a call does when its state and questions are too large for System One or for the timeout, used when the call names no valid overflow of its own: error (refuse with the numbers), truncate (cut the middle of the state) or haiku (answer with Claude Haiku). Invalid or unset: haiku.",
-      "default": "haiku"
-    }
-  }
+  ]
 }

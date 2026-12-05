@@ -2,7 +2,12 @@
 
 Gives Claude one tool, `request`, that asks TypeSafe's **Jev System One** API one or more questions about a piece of text in a single request: `noul` (yes/no probability), `choice` (pick among named options) and `score` (rate along ordered levels). The tool takes text only and uses the same endpoint and auth conventions as the Typesafe JS SDK.
 
-Coming from 0.6: `batch` is now `request`; the single-question tools `noul`, `choice` and `score` are removed: send one question in `request`, its answer is the array's only element. Plugins, agents and skills that name `mcp__jev-api__batch`, `__noul`, `__choice` or `__score` must name `mcp__jev-api__request` instead (they find no tool otherwise). Restart Claude Code after updating: the engine cannot unregister a tool, so a session that keeps running can still list the removed tools, and a call to them fails.
+Coming from 0.7: the tool is now served by the plugin's own MCP server. Rename `mcp__jev-api__request` to `mcp__plugin_jev-api_jev__request` in plugins, agents, skills and permission rules. The `timeout` and `overflow` options are gone: the defaults below apply, and a call sets its own `timeout` or `overflow`. Restart Claude Code after updating: the engine cannot unregister a tool, so a session that keeps running can still list the old tool, and a call to it fails.
+
+## Requirements
+
+- **Node** on the `PATH` of Claude Code's environment: the server runs on it (there is no fallback).
+- **`claude`** on the same `PATH` for the Haiku fallback: Haiku runs as a `claude -p` child with your login (OAuth/keychain or `ANTHROPIC_API_KEY` in the environment). Auth that comes only from an `apiKeyHelper` in your user settings does not reach the child.
 
 ## Environment
 
@@ -13,18 +18,7 @@ Coming from 0.6: `batch` is now `request`; the single-question tools `noul`, `ch
 | `JEV_URL`                | no       | The full System One route; wins over `TYPESAFE_BASE_URL`. A jev-api variable, not an SDK one.                                    |
 | `TYPESAFE_DEFAULT_MODEL` | no       | Model sent with each request, default `jev-latest`.                                                                              |
 
-The tool is always registered. While none of `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` or `JEV_URL` is non-blank, Claude Haiku (`claude-haiku-5-5`, through the session's own login) answers instead of Jev: it is asked for JSON in the System One response format, and a reply that does not fit the question (wrong type, option, level or probability range) is an error starting with `request: fallback`, never a made-up answer. A configured Jev that answers with an HTTP error status (4xx or 5xx) is taken over by Haiku, within the timeout that is left (the call's timeout less the seconds the Jev request used); a timeout or a network error stays an error. The variables are read from Claude Code's own environment on every call, so set them before Claude Code starts (in the shell or in the settings' `env`): a variable exported in another shell later does not reach it. With only `TYPESAFE_API_KEY` set, the default endpoint `https://api.typesafe.ai/v1/systemone` is used.
-
-## Options
-
-| Option     | Default | Meaning                                                                                                    |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| `timeout`  | `20`    | HTTP timeout of one System One request in seconds, for calls that give no valid `timeout` of their own     |
-| `overflow` | `haiku` | What a call does when its state and questions are too large for System One: `error`, `truncate` or `haiku` |
-
-The timeout of a call is its `timeout` input when that is a number above 0; otherwise the `timeout` option when that is a number above 0; otherwise 20 seconds. Claude Code ends one request after 30 seconds on its own, so a longer timeout counts as 30.
-
-The overflow mode of a call is its `overflow` input (`error`, `truncate` or `haiku`; anything else is an input error); otherwise the `overflow` option when it is one of the three; otherwise `haiku`.
+While none of `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` or `JEV_URL` is non-blank, Claude Haiku (`claude-haiku-5-5`) answers instead of Jev: it runs as a minimal `claude -p` child (no tools, no MCP servers, no user plugins, no slash commands, no session file, a private empty working directory), its reply is checked against a JSON schema built for the call and again against the System One format, and a reply that does not fit (wrong type, option, level or probability range) is an error starting with `request: fallback`, never a made-up answer. A configured Jev that answers with an HTTP error status (4xx or 5xx) is taken over by Haiku (a 400 `exceed_context_size_error` follows the overflow mode instead), within the timeout that is left (the call's timeout less the time the Jev request used); a timeout or a network error stays an error. The server reads the variables from Claude Code's environment once when it starts, so set them before Claude Code starts (in the shell or in the settings' `env`), and restart Claude Code after a change. With only `TYPESAFE_API_KEY` set, the default endpoint `https://api.typesafe.ai/v1/systemone` is used.
 
 ## Large states
 
@@ -32,7 +26,7 @@ System One takes at most 32767 prompt tokens (the state plus the questions), and
 
 - Before sending, a call is refused (or handled by its overflow mode) when even an optimistic estimate (twice the learned characters per token, at least 6 and at most 8) exceeds what the server and the timeout allow: about 4k tokens at 4 s, 15.6k at 20 s, 21k at 30 s. The time budget never drops below 1000 tokens: a prompt that small is always sent, even with a very short timeout (the call then just times out); a larger one is still refused or handled by its overflow mode.
 - When the server refuses a prompt (HTTP 400, `exceed_context_size_error`), its exact token count is used: the plugin learns the real characters per token and, per overflow mode, reacts.
-- The characters per token are learned from every answer (`usage.input_tokens`) and refusal, smoothed, and kept between sessions in the plugin's own store (`$.store`, shared by every session on the machine); a failing store only loses the statistic.
+- The characters per token are learned from every answer (`usage.input_tokens`) and refusal, smoothed, and kept between sessions in the plugin's data directory (`density.json`, shared by every session on the machine); a failing write only loses the statistic.
 
 Overflow modes, for a prompt that does not fit:
 
@@ -42,22 +36,24 @@ Overflow modes, for a prompt that does not fit:
 | `truncate` | The middle of the state is cut (60 % head, 40 % tail, a `[... N characters omitted ...]` marker between) to fit, and the request is sent; after a server refusal it is retried once with the exact cut. The answer does not say that the state was cut.                                                                                    |
 | `haiku`    | Claude Haiku answers (the fallback described above, calibrated differently from Jev); a state over 150000 characters is cut the same way first.                                                                                                                                                                                            |
 
-Without a configured Jev there is no preflight and no store access: Haiku answers as before, with a state over 150000 characters cut the same way first.
+Without a configured Jev there is no preflight and no density file access: Haiku answers, with a state over 150000 characters cut the same way first.
 
 ## Tool
 
-The tool is registered at session start and called by its full name, `mcp__jev-api__request`. `state` is text; `questions` is a required array of objects; the optional `timeout` is a number of seconds; the optional `overflow` is `error`, `truncate` or `haiku` (see Large states).
+The tool is served by the plugin's MCP server and called by its full name, `mcp__plugin_jev-api_jev__request` (deferred behind ToolSearch). `state` is text; `questions` is a required array of objects; the optional `timeout` is a number of seconds; the optional `overflow` is `error`, `truncate` or `haiku` (see Large states).
 
-The plugin answers these calls itself, before Claude Code's permission check: there is no permission prompt, `ask` rules and PreToolUse hooks do not apply, and the text goes to the configured endpoint as soon as Claude calls the tool. A `permissions.deny` rule for `mcp__jev-api` (or `mcp__jev-api__request`) removes the tool.
+### Permissions
 
-### `mcp__jev-api__request`
+The tool goes through Claude Code's normal permission check: in the default mode a call prompts unless the tool is allowed, and headless runs refuse it unless it is allowed. Plugins that call it for themselves (jevfort, taskflow) allow their own calls; a model's call (for example taskflow's planner and ci-monitor agents) is prompted. To allow it everywhere, add `"permissions": { "allow": ["mcp__plugin_jev-api_jev__request"] }` to your settings. A `permissions.deny` rule for it removes the tool.
 
-| Input       | Values                                   | Meaning                                                                |
-| ----------- | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `state`     | string, required                         | The text all questions are about                                       |
-| `timeout`   | number, optional                         | HTTP timeout of the request in seconds (see Options)                   |
-| `overflow`  | `error`, `truncate` or `haiku`, optional | What happens when the state is too large (see Large states)            |
-| `questions` | array of at least one question, required | Each is `{ "type", "instructions", "criteria" }`, rules per type below |
+### `mcp__plugin_jev-api_jev__request`
+
+| Input       | Values                                   | Meaning                                                                                                       |
+| ----------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `state`     | string, required                         | The text all questions are about                                                                              |
+| `timeout`   | number, optional                         | HTTP timeout of the request in seconds: default `20`, at most `30` (a longer one counts as 30)                |
+| `overflow`  | `error`, `truncate` or `haiku`, optional | What happens when the state is too large: default `haiku`; anything else is an input error (see Large states) |
+| `questions` | array of at least one question, required | Each is `{ "type", "instructions", "criteria" }`, rules per type below                                        |
 
 | Question type | `instructions`      | `criteria`                                                                              | Answer                                                                                                                                                                                                                                                                              |
 | ------------- | ------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,14 +63,9 @@ The plugin answers these calls itself, before Claude Code's permission check: th
 
 All questions go out in one System One request. Result: a JSON array of the answers in question order (one question: an array of one answer). The call is all or nothing: an invalid question (the error names it, `questions[<index>]: ...`), an HTTP error that Haiku cannot take over (see Errors) or a missing answer fails the whole call.
 
-## HTTP transport
+## Server
 
-The System One request is made by a small MCP server of this plugin (`mcp/server.mjs`, started by Claude Code through `.mcp.json` with `node`), not by Claude Code's own `$.http.fetch`: that one can neither be given a timeout nor be cancelled, and a request that timed out or was abandoned kept running and slowed later ones. The server enforces each call's timeout (at most 30 seconds) and closes the connection at once when it expires or when the call is abandoned, and it reads `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL`, `JEV_URL` and `TYPESAFE_DEFAULT_MODEL` from the environment Claude Code runs in once at start (a running process's environment does not change, so a change needs a restart of Claude Code).
-
-- **Two more tools show up in the tool list** (deferred behind ToolSearch): `mcp__plugin_jev-api_http__request` and `mcp__plugin_jev-api_http__cancel`. They are the plugin's internal transport; the plugin refuses every call that does not come from itself (a tool the plugin calls cannot be hidden from the model, so it is refused instead). Use `mcp__jev-api__request`.
-- **Node must be on the `PATH`** of Claude Code for the server. When the server cannot start, answers nothing or fails, the plugin falls back to `$.http.fetch` (without cancellation and with the engine's own 30 second cap), logs `jev-api: HTTP server not available, using $.http.fetch: <reason>` once and tries the server again after 60 seconds.
-- The server needs no configuration of its own and no extra permission; the endpoint rules, the redaction of errors and the "key only to https" rule are unchanged.
-- **Proxy:** `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` of Claude Code's environment are honoured by the server (the plugin turns on Node's `NODE_USE_ENV_PROXY`, which needs Node 24.5 or later; set `NODE_USE_ENV_PROXY=0` before starting Claude Code to turn it off).
+The request is made by the plugin's MCP server (`mcp/server.mjs`, started by Claude Code through `.mcp.json` with `node`). It enforces each call's timeout and closes the connection at once when the timeout expires or the call is cancelled; a cancelled call also stops its Haiku child. It needs no configuration of its own; the endpoint rules, the redaction of errors and the "key only to https" rule apply. **Proxy:** `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` of Claude Code's environment are honoured (the plugin turns on Node's `NODE_USE_ENV_PROXY`, which needs Node 24.5 or later; set `NODE_USE_ENV_PROXY=0` before starting Claude Code to turn it off).
 
 ## Where the text goes
 
@@ -84,10 +75,10 @@ The `state`, instructions and options of every call go to the configured endpoin
 
 Errors come back as a tool error (Claude reads it as an error result) whose text starts with `request:`; an error of one question also names it, `questions[<index>]: ...`.
 
-- No configuration (none of the three variables set): Haiku answers, calibrated toward Jev (its `noul` probability is stretched away from 0.5, a `score` is the mean level index of its probabilities, and its prompt asks for honest, uninflated estimates); the numbers remain estimates of a language model, not Jev's; `request: fallback: <reason>` when it does not answer or its reply is invalid.
+- No configuration (none of the three variables set): Haiku answers, calibrated toward Jev (its `noul` probability is stretched away from 0.5, a `score` is the mean level index of its probabilities, and its prompt asks for honest, uninflated estimates); the numbers remain estimates of a language model, not Jev's; `request: fallback: <reason>` when it does not answer, times out, `claude` is not on the `PATH` or its reply is invalid.
 - Invalid input, or a `JEV_URL` / `TYPESAFE_BASE_URL` that is not an `http(s)` URL (for `TYPESAFE_BASE_URL` also one with a query or fragment): no request is sent.
 - A state too large for System One or for the timeout, with `overflow` `error` (or after a second refusal in `truncate`): `state too large ...` with the numbers (see Large states).
 - HTTP 4xx/5xx: Haiku answers instead (see above); when it cannot either, `HTTP <status>` plus the API's reason (its `detail`, or its `error.message`) when there is one, then `; fallback: <why Haiku failed>` (or `; no time left for the Haiku fallback` when the timeout is used up).
-- No answer of the asked type in the response, a network error or an unparsable body: the reason. Where Claude Code's error quotes the endpoint, the text shows `<JEV_URL>` or `<TYPESAFE_BASE_URL>/v1/systemone` instead of the configured URL.
-- A request taking longer than its timeout (default 20 seconds): `timeout after <ms>ms`, or Claude Code's own limit on one request (`... aborted: no complete answer within 30000ms`) when that comes first.
-- A call that is interrupted while it waits answers at once and the server closes the request's connection; only on the fallback path (see HTTP transport) the request itself still runs to its end (in `claude -p` and other headless runs the process, and the next prompt, may wait for it, up to Claude Code's own 30 seconds per request).
+- No answer of the asked type in the response, a network error or an unparsable body: the reason. Where an error quotes the endpoint, the text shows `<JEV_URL>` or `<TYPESAFE_BASE_URL>/v1/systemone` instead of the configured URL.
+- A request taking longer than its timeout (default 20 seconds): `timeout after <ms>ms`.
+- A call that is abandoned answers `request: the call was abandoned`; a call cancelled by Claude Code gets no answer, and its request connection and Haiku child are closed at once.
