@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Lets Jev answer simple prompts itself, pick each turn's effort and compact an idle chat before its cache expires.",
   "author": {
     "name": "Kwitsch"
@@ -44,18 +44,6 @@
       "type": "boolean",
       "title": "Pick subagent types",
       "description": "Let Jev switch a general-purpose subagent to a specialised type when it is confident.",
-      "default": true
-    },
-    "compaction": {
-      "type": "boolean",
-      "title": "Guide compaction",
-      "description": "Before a compaction, tell the summarizer which earlier tool results to keep in detail.",
-      "default": true
-    },
-    "haikuCompact": {
-      "type": "boolean",
-      "title": "Compact with Haiku",
-      "description": "Haiku 5.5 writes every compaction summary (also /compact and the automatic one) at a fraction of the chat model's price; if it fails, Claude Code compacts as usual. It replaces Claude Code's own compaction step: PreCompact hooks do not run and recently read files are not re-attached.",
       "default": true
     },
     "autoCompactPercent": {
