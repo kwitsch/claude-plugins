@@ -33,15 +33,14 @@ checker is a fully inline agent.
 
 ## Parameters (`args` object)
 
-| Key                   | Type    | Required | Meaning                                                                                                                                                                                                                                    |
-| :-------------------- | :------ | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SPEC_PATH`           | string  | yes      | Absolute path of the user-approved spec file (spec-task's `path` hand-over value)                                                                                                                                                          |
-| `PLAN_PATH`           | string  | yes      | Absolute temp path where the planner writes the plan (session scratch, never in the repo)                                                                                                                                                  |
-| `SIZE`                | string  | no       | `''` (default). Task size `S` / `M` / `L` / `XL` (case-insensitive); picks the planner model                                                                                                                                               |
-| `GRAPHMIND_AVAILABLE` | bool    | no       | Default `false`. `true` ⇒ the planner confirms paths/signatures via the graphmind MCP tools (`project` = `REPO_PATH`)                                                                                                                      |
-| `REPO_PATH`           | string  | no       | Default `''`. Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                  |
-| `JEV_AVAILABLE`       | boolean | no       | `false` (default). `true` ⇒ the planner gets a hint to use jev-api's `request` tool (a `choice` question); it accepts its answer only at `probabilities[choice] >= 0.5` (not measured for complexity)                                      |
-| `USER_INPUT`          | string  | no       | `''` (default). Non-empty = resume: the JSON string `{"decisions": [{id, question, answer}], "findings": [...]}` with every decision so far. The planner rewrites `PLAN_PATH` in place following it; the plan checker treats it as binding |
+| Key                   | Type   | Required | Meaning                                                                                                                                                                                                                                    |
+| :-------------------- | :----- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPEC_PATH`           | string | yes      | Absolute path of the user-approved spec file (spec-task's `path` hand-over value)                                                                                                                                                          |
+| `PLAN_PATH`           | string | yes      | Absolute temp path where the planner writes the plan (session scratch, never in the repo)                                                                                                                                                  |
+| `SIZE`                | string | no       | `''` (default). Task size `S` / `M` / `L` / `XL` (case-insensitive); picks the planner model                                                                                                                                               |
+| `GRAPHMIND_AVAILABLE` | bool   | no       | Default `false`. `true` ⇒ the planner confirms paths/signatures via the graphmind MCP tools (`project` = `REPO_PATH`)                                                                                                                      |
+| `REPO_PATH`           | string | no       | Default `''`. Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                  |
+| `USER_INPUT`          | string | no       | `''` (default). Non-empty = resume: the JSON string `{"decisions": [{id, question, answer}], "findings": [...]}` with every decision so far. The planner rewrites `PLAN_PATH` in place following it; the plan checker treats it as binding |
 
 Guards: missing required keys, a `SPEC_PATH` or `PLAN_PATH` that
 is not an absolute path, or `GRAPHMIND_AVAILABLE: true` with an empty or
@@ -105,3 +104,8 @@ decision so far plus the findings that triggered the resume.
   load and prefer the graphmind tools (`gm_search`, `gm_outline`, `gm_fn`,
   `project` = `REPO_PATH`) and to fall back to Read/Grep. Availability is
   probed once by the plan-task skill, never by this script.
+- The planner prompt always carries the jev-api complexity hint (jev-api is a
+  declared plugin dependency): a `choice` question whose answer the planner
+  accepts only at `probabilities[choice] >= 0.5`
+  (not measured for complexity). A missing or refused tool means no answer;
+  the planner then judges the complexity itself.

@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // build-task-design.workflow.js — the design pipeline of the design-task skill
 //
-//   Scout → 1..N read-only explorers (one per lens) → (graphmind path only) one
-//   project-memory recall → the explore-scribe agent writes the reports, each
+//   Scout → 1..N read-only explorers (one per lens; on the graphmind path each also
+//   searches project memory for its lens) → the explore-scribe agent writes the reports, each
 //   between a lens header and footer, to EXPLORE_PATH and checks them with
 //   mcp__taskflow__check-file (a full read-back only when the tool is missing
 //   or fails) →
@@ -49,7 +49,7 @@
 //   - No clock reads, randomness or FS in the script — the files are written
 //     by the explore-scribe agent and the designer.
 //
-// Models: scout, explorers, memory recall, scribe and size agent on haiku;
+// Models: scout, explorers, scribe and size agent on haiku;
 // designer by the fixed size table (S sonnet/medium, M sonnet/high, L opus/medium,
 // XL opus/high; default M), the design reviewer on the designer's model at
 // effort medium.
@@ -60,7 +60,7 @@ export const meta = {
   description: "Design task → scout → explorers → exploration file → size → reviewed design draft; exits complete or blocked with decide-ready questions",
   phases: [
     { title: "Scout", detail: "Survey the repository and pick 1-4 lenses" },
-    { title: "Explore", detail: "One read-only explorer per lens, plus the graphmind memory recall" },
+    { title: "Explore", detail: "One read-only explorer per lens" },
     { title: "Scribe", detail: "Write each lens report between header and footer to EXPLORE_PATH and check the pairs" },
     { title: "Size", detail: "Size the task with the size-task tool (own reasoning as fallback)" },
     { title: "Design", detail: "Write/revise draft, review gate, validate open questions" },
@@ -247,7 +247,7 @@ const graphmindExplorePrompt = (s) =>
 designed:\n${TASK}\n\n
 Your lens: ${s.name} — ${s.focus}
 This repository is indexed by graphmind (code graph + project memory). Use it first:
-1. Load the tools: ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps").
+1. Load the tools: ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps,mcp__graphmind__gm_memory_search").
 2. Pass project: "${REPO}" on EVERY graphmind call (absolute checkout path — use
    exactly this value; it pins answers to this checkout's branch, worktrees included).
 3. Code: mcp__graphmind__gm_search with an ENGLISH query naming the identifier or intent
@@ -260,28 +260,14 @@ This repository is indexed by graphmind (code graph + project memory). Use it fi
    files (dotfiles, gitignored files): use Read/Grep/Glob for those. If a graphmind
    call errors or returns nothing for your lens, fall back to Read/Grep/Glob yourself
    and still produce the report — never return empty for a recoverable failure.
-5. graphmind does not cover git history: run \`git log --oneline -n 15\` (and, when
+5. Project memory: call mcp__graphmind__gm_memory_search with project: "${REPO}" and ENGLISH keywords for your lens, at most 2 calls. Add the entries that bear on your lens (decisions, conventions, known bugs), one line each with their id, under a \`Project memory\` heading at the end of your report; leave the heading out when none is relevant or the tool errors.
+6. graphmind does not cover git history: run \`git log --oneline -n 15\` (and, when
    useful, scoped to the lens's paths) via Bash yourself for recent related commits.
-Project memory (decisions, conventions, known bugs) is recalled once for all explorers
-and handed to the designer separately — do not search it yourself or repeat it.
 Report for the designer: relevant files (exact paths), existing patterns and
 conventions to follow, the real flow end to end, key signatures/interfaces the design
 must match, recent related commits, constraints and pitfalls. Dense and exact — file
 paths and symbol names, not prose generalities; write markdown, not raw JSON.
 Structured output only.`;
-
-// One project-memory recall shared by all explorers (they would otherwise each run
-// near-identical gm_memory_search calls); its report becomes the "graphmind memory" lens below.
-const graphmindRecallPrompt = () =>
-  `${NO_NARRATION}\n\nYou are a read-only knowledge recaller (never edit anything). Task being
-designed:\n${TASK}\n\n
-Lenses under exploration: ${subsystems.map((s) => s.name + " — " + s.focus).join("; ")}
-1. Load the tool: ToolSearch(query: "select:mcp__graphmind__gm_memory_search").
-2. Call mcp__graphmind__gm_memory_search with project: "${REPO}" (use exactly this value)
-   and ENGLISH keywords (translate if needed) — one call per distinct theme, at most 3.
-3. Report only entries that bear on the task (decisions, conventions, known bugs), one
-   line each. If the tool errors or nothing relevant exists, report exactly "none".
-Write markdown, not raw JSON. Structured output only.`;
 
 // Returns null when the exploration file was written intact, else { stage, error }.
 async function runExplore() {
@@ -326,31 +312,23 @@ Do not design anything. Structured output only.${gmHint("to survey the repositor
   if (subsystems.length === 0) subsystems.push({ name: "whole task", focus: TASK });
   log("Scout: " + subsystems.length + " exploration target(s)");
 
-  if (subsystems.some((x) => x.name === "graphmind memory")) return { stage: "Scout", error: "a scout lens is named graphmind memory, which is reserved for the memory recall" };
   phase("Explore");
   const exploreOpts = (s) => {
     const base = { label: s.name, phase: "Explore", schema: EXPLORE_SCHEMA, model: MODELS.explorer };
     return USE_GRAPHMIND ? base : { ...base, agentType: "Explore" };
   };
   const pickPrompt = (s) => (USE_GRAPHMIND ? graphmindExplorePrompt(s) : explorerPrompt(s));
-  // The memory recall depends only on the subsystems, so it runs in the same batch.
-  const recallTask = () => agent(graphmindRecallPrompt(), { label: "graphmind memory", phase: "Explore", schema: EXPLORE_SCHEMA, model: MODELS.explorer });
-  const batch = await parallel([...subsystems.map((s) => () => agent(pickPrompt(s), exploreOpts(s))), ...(USE_GRAPHMIND ? [recallTask] : [])]);
-  const exploreOuts = batch.slice(0, subsystems.length);
-  const recalled = USE_GRAPHMIND ? batch[subsystems.length] : null;
+  const exploreOuts = await parallel(subsystems.map((s) => () => agent(pickPrompt(s), exploreOpts(s))));
 
-  // Every Explore job that returned a report gets one header/footer pair; a failed
-  // explorer and an empty memory recall are omitted, so no placeholder reaches the designer.
-  const MEMORY_LENS = "graphmind memory";
   // Report lines that look like a marker get a leading backslash, so only the real markers match.
   const escapeMarkers = (body) => body.replace(/^(?=## Lens: |_End of lens: )/gm, "\\");
   const lensBlock = (name, body) => "## Lens: " + name + "\n" + escapeMarkers(body) + "\n_End of lens: " + name + "_";
+  // Every explorer that returned a report gets one header/footer pair; a failed
+  // explorer is omitted, so no placeholder reaches the designer.
   if (!exploreOuts.some((r) => r && r.report)) return { stage: "Explore", error: "all explorers returned null" };
-  const memo = USE_GRAPHMIND && recalled && typeof recalled.report === "string" ? recalled.report.trim() : "";
-  const lensEntries = [
-    ...subsystems.map((s, i) => [s.name, exploreOuts[i] && exploreOuts[i].report ? exploreOuts[i].report : ""]),
-    ...(memo && memo !== "none" ? [[MEMORY_LENS, memo]] : []),
-  ].filter(([, body]) => body);
+  const lensEntries = subsystems
+    .map((s, i) => [s.name, exploreOuts[i] && exploreOuts[i].report ? exploreOuts[i].report : ""])
+    .filter(([, body]) => body);
   const expectedLenses = lensEntries.map(([name]) => name);
   const lenses = lensEntries.map(([name, body]) => lensBlock(name, body));
 

@@ -14,7 +14,7 @@
 //   'user_input_required' — { status, reason: 'conflict' | 'rounds_exhausted', findings, planPath, plannerModel }
 //   'error'               — { status, stage: 'args' | 'Plan', error, planPath?, plannerModel? }
 //
-// Args: { SPEC_PATH, PLAN_PATH, SIZE?, GRAPHMIND_AVAILABLE?, REPO_PATH?, JEV_AVAILABLE?, USER_INPUT? }
+// Args: { SPEC_PATH, PLAN_PATH, SIZE?, GRAPHMIND_AVAILABLE?, REPO_PATH?, USER_INPUT? }
 //   SPEC_PATH — absolute path of the user-approved spec file
 //   PLAN_PATH — absolute path the planner writes the plan to (session scratch)
 //   SIZE      — optional; S | M | L | XL from the size step; picks the
@@ -23,7 +23,6 @@
 //               paths/signatures via the graphmind MCP tools. Requires a
 //               non-empty absolute REPO_PATH.
 //   REPO_PATH — optional; absolute checkout root, passed as graphmind's project.
-//   JEV_AVAILABLE — optional; true ⇒ the planner gets the jev-api complexity hint (a choice question, read at probabilities[choice] >= 0.5; not measured for complexity).
 //   USER_INPUT — optional, default ''; non-empty means resume: the JSON string
 //               {"decisions": [{id, question, answer}], "findings": [...]} with every
 //               decision so far, binding for planner and plan checker.
@@ -91,7 +90,6 @@ if (wantGraphmind && !USE_GRAPHMIND) {
   return { status: "error", stage: "args", error: "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH" };
 }
 
-const USE_JEV = A.JEV_AVAILABLE === true || A.JEV_AVAILABLE === "true";
 // A non-empty USER_INPUT is the resume signal; an object is accepted and re-serialized.
 const USER_INPUT = typeof A.USER_INPUT === "string" ? A.USER_INPUT : A.USER_INPUT == null ? "" : JSON.stringify(A.USER_INPUT);
 // Planner model and effort come from the SIZE arg (S/M/L/XL); the plan checker (coverage/consistency gate before Implement) reuses the model at effort medium.
@@ -152,8 +150,10 @@ const CHECK_VERDICT = {
 phase("Plan");
 log("Size " + (SIZE || "unset") + " → planner: " + PLANNER.model + "/" + PLANNER.effort);
 
-// jev hint: a choice question read at probabilities[choice] >= 0.5, the size step's threshold (design/size-calibration.md).
-// Not measured for complexity: see design/jev-hints.md.
+// jev hint, always appended: jev-api is a declared plugin dependency, and the hint itself says to judge alone when the tool
+// does not answer. A choice question read at probabilities[choice] >= 0.5, the size step's threshold.
+// The bar is not measured for complexity.
+const JEV_HINT = `\nHint: jev-api may be available. To rate a task's complexity, load it with ToolSearch(query: "select:mcp__plugin_jev-api_jev__request") and call mcp__plugin_jev-api_jev__request with state = the task's title, files and interfaces and questions = [{"type": "choice", "instructions": "How complex is the task? When it could be either of two neighbouring options, pick the larger one.", "criteria": {"trivial": "one small mechanical edit in one place, e.g. rename a constant, change a message or a flag, fix a typo", "standard": "a self-contained change with new or changed logic and its tests, e.g. add an option plus its handling, fix a bug in one module", "complex": "cross-cutting or judgment-heavy, e.g. a new module with its callers, a change to an interface used in several places, tricky logic or subtle invariants"}}]. The result is an array; read its first element: its type is "choice", and the task's complexity is its choice only when probabilities[choice] >= 0.5 (confidence is a different, lower number: never use it); otherwise, or when ToolSearch finds no schema for the tool or the call fails or is refused, judge it yourself.\n`;
 const plannerPrompt = (revision) =>
   `Spec to plan: ${SPEC_PATH}
 Plan file to write (create/overwrite): ${PLAN_PATH}
@@ -180,11 +180,7 @@ ${revision}
 `
       : ""
   }
-${
-    USE_JEV
-      ? `\nHint: jev-api is available. To rate a task's complexity, load it with ToolSearch(query: "select:mcp__plugin_jev-api_jev__request") and call mcp__plugin_jev-api_jev__request with state = the task's title, files and interfaces and questions = [{"type": "choice", "instructions": "How complex is the task? When it could be either of two neighbouring options, pick the larger one.", "criteria": {"trivial": "one small mechanical edit in one place, e.g. rename a constant, change a message or a flag, fix a typo", "standard": "a self-contained change with new or changed logic and its tests, e.g. add an option plus its handling, fix a bug in one module", "complex": "cross-cutting or judgment-heavy, e.g. a new module with its callers, a change to an interface used in several places, tricky logic or subtle invariants"}}]. The result is an array; read its first element: its type is "choice", and the task's complexity is its choice only when probabilities[choice] >= 0.5 (confidence is a different, lower number: never use it); otherwise judge it yourself.\n`
-      : ""
-  }Return structured output: status, the '## Global Constraints' section verbatim
+${JEV_HINT}Return structured output: status, the '## Global Constraints' section verbatim
 as 'constraints', and the machine-readable tasks array as 'tasks'.`;
 
 const planCheckerPrompt = `${NO_NARRATION}

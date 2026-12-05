@@ -233,12 +233,12 @@ Every pipeline file is session-only, never a repository file:
       `mcp__taskflow__get-environment` with no input. Its result is one JSON
       object of booleans, `ENV`. `GRAPHMIND_AVAILABLE = ENV.graphmind === true`
       (graphmind's tools are listed and this checkout is registered with
-      graphmind; the tool checks both) and `JEV_AVAILABLE = ENV.jevApi === true`
-      (tool availability only). Tool missing, a refusal, or a result that is
-      not a JSON object ⇒ both `false`. An empty `REPO_PATH` (step 1) ⇒
-      `GRAPHMIND_AVAILABLE = false`. Compute this once per `build-task`
-      invocation and reuse the same values for the step 4 calls (values held
-      in this running skill — never written to a file; no cross-run caching).
+      graphmind; the tool checks both). Tool missing, a refusal, or a result
+      that is not a JSON object ⇒ `GRAPHMIND_AVAILABLE = false`. An empty
+      `REPO_PATH` (step 1) ⇒ `GRAPHMIND_AVAILABLE = false`. Compute this once
+      per `build-task` invocation and reuse the same value
+      for the step 4 calls (a value held in this running skill — never written
+      to a file; no cross-run caching).
       design-task reads get-environment itself for its own script.
    2. **design-task.** Invoke
       `Skill(skill: "taskflow:design-task", args: "<task text>")` with
@@ -311,7 +311,7 @@ Every pipeline file is session-only, never a repository file:
       (the task text or a later message says so) — there is no ship arg
       for it; step 5 then reports "PR/MR skipped at the user's request".
       Otherwise run the ship script with args
-      `{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}`.
+      `{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH}`.
       It pushes, creates or updates the PR/MR and watches CI with bounded fix
       rounds; keep the returned `ship` object (url, CI outcome). Ship problems
       are reportable `ship.status` values, not errors.
@@ -336,12 +336,6 @@ Every pipeline file is session-only, never a repository file:
    accepted), and the `ship` outcome from the ship
    return (PR/MR url, CI status; on `ci_failed`/`blocked` state plainly what
    the human must pick up) — or "PR/MR skipped at the user's request".
-   Without `--headless` and without `--skip-branch-check`,
-   when the ship return's `platform` is `github`, end
-   the report with one line: the user can type `/steward` to have Claude
-   watch the PR for review comments, CI and conflicts (taskflow's ship does
-   not handle review comments). No such line for `gitlab`, a `blocked` ship
-   (no `platform`), a skipped PR or a dispatched run (`--skip-branch-check`).
    With `--headless`, the report also lists every `Decided ...` line that
    decide printed, including the decide calls inside design-task, spec-task
    and plan-task.

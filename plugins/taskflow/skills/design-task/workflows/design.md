@@ -2,14 +2,14 @@
 
 The design pipeline of the `design-task` skill in five Workflow phases:
 `Scout` picks 1-4 lenses → `Explore` runs one read-only explorer per lens
-(parallel, each job labelled with its lens name) plus, on the graphmind path
-only, the project-memory recall labelled `graphmind memory` → `Scribe`: the
+(parallel, each job labelled with its lens name; on the graphmind path each
+explorer also searches project memory for its lens) → `Scribe`: the
 `taskflow:explore-scribe` agent writes the exploration reports to
 `EXPLORE_PATH` and checks them with `mcp__taskflow__check-file` → `Size`: one agent sizes the task with the
 `mcp__taskflow__size-task` tool → `Design`: the designer writes the draft to
 `DRAFT_PATH`, the design reviewer checks it, at most one revision round and a
 recheck follow. Every run is a full run; design-task never reads either file.
-`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts (and moves the explorers to the graphmind path; the scout runs as a default subagent with a graphmind hint).
+`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts (and moves the explorers to the graphmind path, where each explorer also searches project memory for its lens; the scout runs as a default subagent with a graphmind hint).
 
 ## Invocation
 
@@ -31,18 +31,17 @@ designer and the design reviewer are `taskflow:designer` and
 script's `model` option overrides their frontmatter model. Without graphmind
 the scout and the explorers use the built-in `Explore` agent; with graphmind
 the scout runs as a default subagent with a graphmind hint (read-only by
-instruction). The memory recall, the graphmind explorers and the size agent
-are inline.
+instruction). The graphmind explorers and the size agent are inline.
 
 ## Parameters (`args` object)
 
-| Key                   | Type    | Required | Meaning                                                                                                                                                                                                                                                                                               |
-| :-------------------- | :------ | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TASK`                | string  | yes      | The design task text: the prompt, plus `Exploration focus: …` and `Binding user decisions from earlier rounds: …` when design-task runs the script again                                                                                                                                              |
-| `EXPLORE_PATH`        | string  | yes      | Absolute path of the exploration file to write (`<session temp>/explore-<slug>.md`, create/overwrite)                                                                                                                                                                                                 |
-| `DRAFT_PATH`          | string  | yes      | Absolute path of the draft file to write (`<session temp>/draft-<slug>.md`, create/overwrite)                                                                                                                                                                                                         |
-| `GRAPHMIND_AVAILABLE` | boolean | no       | `false` (default). `true` ⇒ the per-lens explorers use the graphmind MCP tools (`mcp__graphmind__gm_*`, default subagent), one memory-recall agent runs, the scout runs as a default subagent with the graphmind hint, and the designer and design reviewer get a graphmind hint (`project` as given) |
-| `REPO_PATH`           | string  | no       | `''` (default). Absolute repo root (`git rev-parse --show-toplevel`), passed as graphmind's `project`. **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                                              |
+| Key                   | Type    | Required | Meaning                                                                                                                                                                                                                                                                                                                                               |
+| :-------------------- | :------ | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TASK`                | string  | yes      | The design task text: the prompt, plus `Exploration focus: …` and `Binding user decisions from earlier rounds: …` when design-task runs the script again                                                                                                                                                                                              |
+| `EXPLORE_PATH`        | string  | yes      | Absolute path of the exploration file to write (`<session temp>/explore-<slug>.md`, create/overwrite)                                                                                                                                                                                                                                                 |
+| `DRAFT_PATH`          | string  | yes      | Absolute path of the draft file to write (`<session temp>/draft-<slug>.md`, create/overwrite)                                                                                                                                                                                                                                                         |
+| `GRAPHMIND_AVAILABLE` | boolean | no       | `false` (default). `true` ⇒ the per-lens explorers use the graphmind MCP tools (`mcp__graphmind__gm_*`, default subagent), each explorer also searches project memory for its lens (`gm_memory_search`), the scout runs as a default subagent with the graphmind hint, and the designer and design reviewer get a graphmind hint (`project` as given) |
+| `REPO_PATH`           | string  | no       | `''` (default). Absolute repo root (`git rev-parse --show-toplevel`), passed as graphmind's `project`. **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                                                                                              |
 
 Guards: missing required keys, a non-absolute `EXPLORE_PATH` or `DRAFT_PATH`,
 or `GRAPHMIND_AVAILABLE: true` with an empty or non-absolute `REPO_PATH`
@@ -50,13 +49,13 @@ return `status: 'error', stage: 'args'` before any agent is dispatched.
 
 ## Phases and models
 
-| Phase     | Agents                                                                     | Model                                                                         |
-| :-------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
-| `Scout`   | scout (built-in `Explore` agent; a default subagent under graphmind)       | `haiku`                                                                       |
-| `Explore` | one explorer per lens; the `graphmind memory` recall on the graphmind path | `haiku`                                                                       |
-| `Scribe`  | `taskflow:explore-scribe`                                                  | `haiku`                                                                       |
-| `Size`    | inline size agent calling `mcp__taskflow__size-task`                       | `haiku`                                                                       |
-| `Design`  | `taskflow:designer`, `taskflow:design-reviewer`                            | designer by the size table; reviewer on the designer's model, effort `medium` |
+| Phase     | Agents                                                               | Model                                                                         |
+| :-------- | :------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| `Scout`   | scout (built-in `Explore` agent; a default subagent under graphmind) | `haiku`                                                                       |
+| `Explore` | one explorer per lens                                                | `haiku`                                                                       |
+| `Scribe`  | `taskflow:explore-scribe`                                            | `haiku`                                                                       |
+| `Size`    | inline size agent calling `mcp__taskflow__size-task`                 | `haiku`                                                                       |
+| `Design`  | `taskflow:designer`, `taskflow:design-reviewer`                      | designer by the size table; reviewer on the designer's model, effort `medium` |
 
 - Designer model and effort from the size: `S` → `sonnet`/`medium`, `M` →
   `sonnet`/`high`, `L` → `opus`/`medium`, `XL` → `opus`/`high`, unknown → `M`.
@@ -67,11 +66,10 @@ return `status: 'error', stage: 'args'` before any agent is dispatched.
 
 ## Exploration file
 
-- Content: `# Exploration reports`, then one block per Explore job (each lens,
-  plus `graphmind memory` on the graphmind path): a `## Lens: <name>` line,
-  the report, and an `_End of lens: <name>_` line. A failed explorer and an
-  empty memory recall get no block. The script builds these lines; the
-  scribe copies them.
+- Content: `# Exploration reports`, then one block per explorer report (one
+  per lens): a `## Lens: <name>` line, the report, and an
+  `_End of lens: <name>_` line. A failed explorer gets no block. The script
+  builds these lines; the scribe copies them.
 - The scribe copies the script-built text through a model, with the Write tool
   (one retry), then calls `mcp__taskflow__check-file` with `lenses: true` and
   returns the lens names of the `## Lens: <name>` headers and
@@ -136,7 +134,7 @@ E1 stage failures:
 
 | `stage`   | Meaning                                                                                                                                               |
 | :-------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Scout`   | The scout returned no result, or named a lens `graphmind memory` (reserved for the memory recall)                                                     |
+| `Scout`   | The scout returned no result                                                                                                                          |
 | `Explore` | All explorers returned null                                                                                                                           |
 | `Scribe`  | After one retry, the written file's lens headers or footers differ from the expected lenses (missing, extra, other order), or it could not be written |
 

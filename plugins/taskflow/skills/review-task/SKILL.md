@@ -124,12 +124,12 @@ Print one line `Review level: <level> (size <X>)`.
 
 `ToolSearch(query: "select:mcp__taskflow__get-environment")`, then call
 `mcp__taskflow__get-environment` with no input. Its result is one JSON
-object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,
+object of five booleans, `graphmind`, `ponytail`, `coderabbit`,
 `chisle` and one more flag this skill ignores; that object is `ENV`. Tool missing, a refusal, or text that is
-not such an object → `ENV` = all six `false`, and note "get-environment
+not such an object → `ENV` = all five `false`, and note "get-environment
 unavailable: only the code-review job runs" for the report. Print one line:
 
-`Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>`
+`Environment: graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>`
 
 ## 8. Workflow
 
@@ -170,6 +170,10 @@ run). In every other state change nothing here: step 11 refuses the commit.
 
 Only when the return has a `simplifySpecConflict` or a non-empty
 `specFindings`. `--headless` is forwarded to every decide call.
+
+With `--spec`, the simplify job already undid every simplify edit that contradicts a spec decision
+before its commit; the spec check of the simplify commit stays the independent verification, and the
+Keep/Revert below still applies when it reports a conflict.
 
 - **Simplify commit.** An empty `simplifySpecConflict.commit` is resolved
   BEFORE the decide call: run `git log --reverse --format="%h %s" <START>..HEAD`

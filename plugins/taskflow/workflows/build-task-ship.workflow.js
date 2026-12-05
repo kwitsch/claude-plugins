@@ -87,23 +87,21 @@ for (const [k, v] of [["SPEC_PATH", SPEC_PATH], ["PLAN_PATH", PLAN_PATH], ["IMPL
 const PLUGIN_ROOT = A.PLUGIN_ROOT && !A.PLUGIN_ROOT.includes("${") ? A.PLUGIN_ROOT : "";
 
 // Tool availability is detected once in build-task/SKILL.md and threaded in
-// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); a hint is appended only when it was found.
+// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); the graphmind hint is appended only when it was found (the jev-api hint is always on).
 const REPO = typeof A.REPO_PATH === "string" ? A.REPO_PATH.trim() : "";
 const wantGraphmind = A.GRAPHMIND_AVAILABLE === true || A.GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
 if (wantGraphmind && !USE_GRAPHMIND) {
   return { status: "error", stage: "args", error: "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH" };
 }
-const USE_JEV = A.JEV_AVAILABLE === true || A.JEV_AVAILABLE === "true";
-const jevHint = USE_JEV
-  ? ` Hint: jev-api is available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: "select:mcp__plugin_jev-api_jev__request") and call mcp__plugin_jev-api_jev__request once per failing job with state = the job's failure log excerpt and questions = [{"type": "choice", "instructions": "What caused this failing job?", "criteria": {"flaky-infra": "transient or infrastructure failure, a rerun may pass", "code-caused": "the branch's change breaks it"}}]. The result is an array; read its first element: type "choice", choice and probabilities[choice] (confidence is a different, lower number: never use it). When it answers, set the job's cause to the choice and causeProbability to probabilities[choice], whatever its size. Set these two fields only from jev-api's answer, never from your own judgment; when jev-api is unavailable, fails or answers something else, omit both fields.`
-  : "";
+// jev-api is a declared plugin dependency, so the ci-monitor always gets the hint; its text says to omit both fields when the tool does not answer.
+const jevHint = ` Hint: jev-api may be available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: "select:mcp__plugin_jev-api_jev__request") and call mcp__plugin_jev-api_jev__request once per failing job with state = the job's failure log excerpt and questions = [{"type": "choice", "instructions": "What caused this failing job?", "criteria": {"flaky-infra": "transient or infrastructure failure, a rerun may pass", "code-caused": "the branch's change breaks it"}}]. The result is an array; read its first element: type "choice", choice and probabilities[choice] (confidence is a different, lower number: never use it). When it answers, set the job's cause to the choice and causeProbability to probabilities[choice], whatever its size. Set these two fields only from jev-api's answer, never from your own judgment; when ToolSearch finds no schema for the tool, or jev-api is refused, fails or answers something else, omit both fields.`;
 const gmHint = (purpose, project) =>
   USE_GRAPHMIND
     ? `\n\nHint: graphmind indexes this repository. Optionally load its tools with ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps") and use them ${purpose} rather than broad Grep/Read; pass project: ${project} on every call. Fall back to Read/Grep when a call errors or returns nothing.`
     : "";
 
-// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists (design/jev-hints.md).
+// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists.
 const RERUN_MIN_PROBABILITY = 0.7;
 // True when no rerun was tried and every failed job was rated flaky-infra with a numeric probability in [RERUN_MIN_PROBABILITY, 1]; anything else is no signal.
 function rerunSignal(failedJobs, rerunTried) {

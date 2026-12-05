@@ -20,7 +20,7 @@
 //   BRANCH    — current branch (`git branch --show-current`)
 //   LEVEL     — code-review level: medium | high | xhigh | max
 //   SPEC_PATH — absolute spec path, or "" (no spec check)
-//   ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit, chisle }
+//   ENV       — the get-environment object { graphmind, ponytail, coderabbit, chisle }
 //   REPO_PATH — absolute repository root (`git rev-parse --show-toplevel`)
 //   FINDINGS  — MODE "fix" only: non-empty array of finding objects as a full run returned them
 //
@@ -189,14 +189,21 @@ const REREVIEW = {
 };
 
 // ── Prompts ──────────────────────────────────────────────────────────────────
+// With a spec, step 2 undoes every simplify edit that contradicts it before the commit; the post-hoc specCheck of the
+// simplify commit stays the independent verification. Without a spec the text is the same as before, word for word.
 const simplifyPrompt = () =>
   `${NO_NARRATION}
 
 You run the Simplify stage of a branch review on branch ${BRANCH} in ${REPO_PATH}.
-1. Run Skill(skill: "simplify", args: "the changes of git diff ${BASE}...HEAD on branch ${BRANCH}") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.
-2. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Simplify branch changes"\` (no Co-Authored-By trailer, no "Generated with" footer). Never reset, stash or check out anything.
-3. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit (commit ""); "failed" when the skill was unavailable or errored, returned only a completion message such as "Skill execution completed" without a result, or the commit failed (error = the reason, or git's output verbatim). A failed answer still carries commit = the output of \`git log -1 --format="%h %s"\` when step 2 made a commit, and "" when no commit was made or the commit itself failed. summary: what simplify changed, briefly. error is "" unless failed.
-4. dirty: the paths \`git status --porcelain\` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.
+1. Run Skill(skill: "simplify", args: "the changes of git diff ${BASE}...HEAD on branch ${BRANCH}") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.${
+    SPEC_PATH
+      ? `
+2. Read the spec at ${SPEC_PATH}, then run \`git status --porcelain\` and \`git diff HEAD\` (the simplify edits, not yet committed: untracked and staged ones included). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring only that edit's lines to their \`HEAD\` content (\`git show HEAD:<path>\`); restore a whole file only when every simplify edit in it contradicts the spec; delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run \`git status --porcelain\` and \`git diff HEAD\` again and confirm none of the undone edits remain. When the spec cannot be read, commit nothing, leave the simplify edits in the working tree and answer "failed" with the reason.`
+      : ""
+  }
+${SPEC_PATH ? "3" : "2"}. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Simplify branch changes"\` (no Co-Authored-By trailer, no "Generated with" footer). Never reset, stash or check out anything.
+${SPEC_PATH ? "4" : "3"}. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit${SPEC_PATH ? ", also when step 2 undid every edit" : ""} (commit ""); "failed" when the skill was unavailable or errored, returned only a completion message such as "Skill execution completed" without a result, or the commit failed (error = the reason, or git's output verbatim). A failed answer still carries commit = the output of \`git log -1 --format="%h %s"\` when step ${SPEC_PATH ? "3" : "2"} made a commit, and "" when no commit was made or the commit itself failed. summary: what simplify changed, briefly${SPEC_PATH ? "; per edit undone in step 2, its file and the quoted spec decision" : ""}. error is "" unless failed.
+${SPEC_PATH ? "5" : "4"}. dirty: the paths \`git status --porcelain\` still lists after step ${SPEC_PATH ? "3" : "2"} ([] when the tree is clean). Leave a failed run's edits in the tree.
 ${BASH_SHAPE_HINT}`;
 
 // no schema: a schema'd fork answered into StructuredOutput and returned no report; parsed in parseReview

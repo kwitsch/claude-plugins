@@ -33,19 +33,18 @@ frontmatter model.
 
 ## Parameters (`args` object)
 
-| Key                   | Type    | Required | Meaning                                                                                                                                                                                                                                                                                                                                                       |
-| :-------------------- | :------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SPEC_PATH`           | string  | yes      | Absolute path of the user-approved spec file (PR/MR context)                                                                                                                                                                                                                                                                                                  |
-| `PLAN_PATH`           | string  | yes      | Absolute path of the plan file (PR/MR context)                                                                                                                                                                                                                                                                                                                |
-| `IMPLEMENT_PATH`      | string  | yes      | Absolute path of the implement result file (the implement script's `implementPath`) — Read by the pr-author                                                                                                                                                                                                                                                   |
-| `REVIEW_PATH`         | string  | yes      | Absolute path of the review result file written by the skill in step 4.3 — Read by the pr-author                                                                                                                                                                                                                                                              |
-| `PR_BODY_PATH`        | string  | yes      | Absolute temp path the pr-author writes the PR/MR body to (`pr-body-<slug>.md`); the shipper reads it back                                                                                                                                                                                                                                                    |
-| `BRANCH_NAME`         | string  | yes      | Current work branch (`git branch --show-current`)                                                                                                                                                                                                                                                                                                             |
-| `GRAPHMIND_AVAILABLE` | boolean | no       | `false` (default). `true` ⇒ the ci-fixer and the pr-author get a hint to use the graphmind MCP tools (`project` as given). Requires a non-empty absolute `REPO_PATH`                                                                                                                                                                                          |
-| `REPO_PATH`           | string  | no       | `''` (default). Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                                                                                                                                                                                                   |
-| `JEV_AVAILABLE`       | boolean | no       | `false` (default). `true` ⇒ the ci-monitor gets a hint to use jev-api's `request` tool (a `choice` question: flaky-infra or code-caused) and records the answer as `cause`/`causeProbability`; the script adds a rerun hint to the ci-fixer prompt when every failing job is flaky-infra at `causeProbability >= 0.7` and no rerun was tried (not calibrated) |
-| `BASE_BRANCH`         | string  | no       | Branch the work branch was cut from. Default `main`. PR/MR target                                                                                                                                                                                                                                                                                             |
-| `PLUGIN_ROOT`         | string  | no       | Default `''`. Absolute plugin root; builds the `bin/ship-pr.mjs` path handed to the shipper. Empty or an unresolved `${…}` token → ship `blocked` (no hand-run fallback)                                                                                                                                                                                      |
+| Key                   | Type    | Required | Meaning                                                                                                                                                                  |
+| :-------------------- | :------ | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPEC_PATH`           | string  | yes      | Absolute path of the user-approved spec file (PR/MR context)                                                                                                             |
+| `PLAN_PATH`           | string  | yes      | Absolute path of the plan file (PR/MR context)                                                                                                                           |
+| `IMPLEMENT_PATH`      | string  | yes      | Absolute path of the implement result file (the implement script's `implementPath`) — Read by the pr-author                                                              |
+| `REVIEW_PATH`         | string  | yes      | Absolute path of the review result file written by the skill in step 4.3 — Read by the pr-author                                                                         |
+| `PR_BODY_PATH`        | string  | yes      | Absolute temp path the pr-author writes the PR/MR body to (`pr-body-<slug>.md`); the shipper reads it back                                                               |
+| `BRANCH_NAME`         | string  | yes      | Current work branch (`git branch --show-current`)                                                                                                                        |
+| `GRAPHMIND_AVAILABLE` | boolean | no       | `false` (default). `true` ⇒ the ci-fixer and the pr-author get a hint to use the graphmind MCP tools (`project` as given). Requires a non-empty absolute `REPO_PATH`     |
+| `REPO_PATH`           | string  | no       | `''` (default). Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                              |
+| `BASE_BRANCH`         | string  | no       | Branch the work branch was cut from. Default `main`. PR/MR target                                                                                                        |
+| `PLUGIN_ROOT`         | string  | no       | Default `''`. Absolute plugin root; builds the `bin/ship-pr.mjs` path handed to the shipper. Empty or an unresolved `${…}` token → ship `blocked` (no hand-run fallback) |
 
 Guards: missing required keys, or a `SPEC_PATH`, `PLAN_PATH`,
 `IMPLEMENT_PATH`, `REVIEW_PATH`, or `PR_BODY_PATH` that is not an
@@ -98,9 +97,13 @@ committed either way.
   bounded (~5 min per round, max 6 rounds) and classifies; `ci-fixer`
   (`sonnet` alias) classifies flaky/infra (one rerun) vs code-caused (minimal
   in-scope fix, one commit, plain push) vs base-broken (blocked), max 2 fix
-  rounds. With jev-api available the ci-monitor records `cause` and
-  `causeProbability` on each failed job (only from jev-api's answer); the
-  script builds the advisory rerun hint for the ci-fixer prompt
-  (`rerunSignal`), the fixer decides.
+  rounds. The ci-monitor prompt always carries the jev-api hint (jev-api is
+  a declared plugin dependency): a `choice` question per failing job,
+  flaky-infra or code-caused. When jev-api answers, the ci-monitor records
+  `cause` and `causeProbability` on that failed job (only from jev-api's
+  answer; a missing or refused tool means neither field); the script builds
+  the advisory rerun hint for the ci-fixer prompt (`rerunSignal`: every
+  failing job flaky-infra at `causeProbability >= 0.7` and no rerun tried;
+  not calibrated), the fixer decides.
 - The stage never merges the PR/MR itself, never force-pushes, never
   retargets/touches the base, and never weakens tests or CI config.
