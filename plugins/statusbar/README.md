@@ -21,13 +21,13 @@ You keep your own `statusLine` command in your settings; this plugin does not re
 
 The main checkout is found from the `.git` files: a linked worktree's `.git` file points to its git directory, whose `commondir` file names the main repository.
 
-For the CodeRabbit figure the plugin looks for `coderabbit` in the absolute directories of your `PATH` and in `~/.local/bin` when a session starts. In interactive sessions it runs `coderabbit usage --agent` in the session's directory after a turn or a usage update, at most once every 60 seconds (4-second timeout), and keeps the answer for that directory. A refused, timed-out or unstartable run is retried after 5 minutes; a run that exits with an error or prints no readable figure keeps the previous figure and is retried after 60 seconds. Changing the directory drops the figure and asks again at the next turn.
+For the CodeRabbit figure the plugin looks for `coderabbit` in the absolute directories of your `PATH` and in `~/.local/bin` when a session starts. In interactive sessions it runs `coderabbit usage --agent` in the session's directory when the session starts, then after a turn or a usage update, at most once every 60 seconds (4-second timeout), and keeps the answer for that directory. A refused, timed-out or unstartable run is retried after 5 minutes; a run that exits with an error or prints no readable figure keeps the previous figure and is retried after 60 seconds. Changing the directory drops the figure and asks again at the next turn.
 
 ## Limits
 
 - The branch is read from the `.git` files, not by running git: `GIT_DIR` / `GIT_WORK_TREE` overrides, `core.worktree` and checked-out refs outside `refs/heads/` are not followed.
 - A detached HEAD always shows 7 hash characters, even where git would print more to stay unique.
 - It only draws where Claude Code has a status line (the terminal); other surfaces are unchanged.
-- The CodeRabbit figure is asked for only after turns and usage updates: an idle session does not ask again until its next turn.
-- No CodeRabbit figure without the `coderabbit` binary, in `claude -p` (no status line there) or before the first turn of a session. Only the number of included reviews left is shown; the other fields of the usage output are never shown.
+- The CodeRabbit figure is asked for at session start and then only after turns and usage updates: an idle session does not ask again until its next turn.
+- No CodeRabbit figure without the `coderabbit` binary, in `claude -p` (no status line there). Only the number of included reviews left is shown; the other fields of the usage output are never shown.
 - No options: disable the plugin to get your command's own line back.
