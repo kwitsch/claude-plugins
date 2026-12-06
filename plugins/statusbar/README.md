@@ -10,7 +10,7 @@ Keeps Claude Code's status line current while long work runs: the folder, the gi
 - Branch: the checked-out branch (`feature/x` stays whole); a detached HEAD shows the first 7 characters of its commit hash; no branch segment outside git. Prefixed with 🌳 when the session's directory lies in a linked worktree (`git worktree add`); main checkouts and submodules show no 🌳.
 - Context: green up to 60 %, yellow up to 80 %, red above; `0%` without colour while Claude Code has no figure yet.
 - 5-hour quota: green below 80 %, yellow from 80 %, red from 90 %; `0%` without colour while there is no figure.
-- 7-day quota: only from 80 %, yellow, red from 90 %.
+- 7-day quota: green below 80 %, yellow from 80 %, red from 90 %; `0%` without colour while Claude Code reports none. After `/clear` the line is redrawn at once.
 - CodeRabbit: `🐇 N`, the included reviews CodeRabbit still allows (`includedReviews.remaining` of `coderabbit usage --agent`), right-aligned at the edge of the status line; red when it is 0.
 
 Percentages are rounded half to even (60.5 % shows 60 %).
