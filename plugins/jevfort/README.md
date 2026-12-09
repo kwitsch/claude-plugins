@@ -11,7 +11,7 @@ layout. jevfort makes no network request of its own: it asks Jev through the req
 
 ## Requires
 
-The **jev-api** plugin, installed and enabled together with jevfort. jevfort declares it as a plugin dependency, so Claude Code keeps jevfort disabled while jev-api is missing or disabled. jevfort asks Jev only through jev-api's tool `mcp__plugin_jev-api_jev__request` (jev-api 0.8.0 or later, which answers it from its own MCP server and runs Haiku as a `claude -p` child): one call, and one request, per decision.
+The **jev-api** plugin, installed and enabled together with jevfort. jevfort declares it as a plugin dependency, so Claude Code keeps jevfort disabled while jev-api is missing or disabled. jevfort asks Jev only through jev-api's tool `mcp__plugin_jev-api_jev__request` (jev-api 0.8.0 or later, which answers it from its own MCP server and runs Haiku itself): one call, and one request, per decision.
 
 Coming from 0.15: the options `compaction` and `haikuCompact` and the features behind them (Jev's keep/drop ranking before a compaction and the Haiku-written summary) are removed: they ran in a `session.compact` hook, which Claude Code's built-in `cc-plugin-sec-default` never passes to plugins, so they did nothing. jevfort now has no `session.compact` hook. Stored values of the two options are ignored.
 
