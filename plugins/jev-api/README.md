@@ -6,8 +6,8 @@ Coming from 0.7: the tool is now served by the plugin's own MCP server. Rename `
 
 ## Requirements
 
-- **Node** on the `PATH` of Claude Code's environment: the server runs on it (there is no fallback).
-- **`claude`** on the same `PATH` for the Haiku fallback: Haiku runs as a `claude -p` child with your login (OAuth/keychain or `ANTHROPIC_API_KEY` in the environment). Auth that comes only from an `apiKeyHelper` in your user settings does not reach the child.
+- **Node 22 or later** on the `PATH` of Claude Code's environment: the server runs on it (there is no fallback), and the bundled AI SDK packages require it.
+- **`claude`** on the same `PATH` for the Haiku fallback: Haiku runs through the Claude Code AI SDK provider (`ai-sdk-provider-claude-code`), which starts `claude` with your login (OAuth/keychain or `ANTHROPIC_API_KEY` in the environment). Auth that comes only from an `apiKeyHelper` in your user settings does not reach the child.
 
 ## Environment
 
@@ -18,7 +18,7 @@ Coming from 0.7: the tool is now served by the plugin's own MCP server. Rename `
 | `JEV_URL`                | no       | The full System One route; wins over `TYPESAFE_BASE_URL`. A jev-api variable, not an SDK one.                                    |
 | `TYPESAFE_DEFAULT_MODEL` | no       | Model sent with each request, default `jev-latest`.                                                                              |
 
-While none of `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` or `JEV_URL` is non-blank, Claude Haiku (`claude-haiku-5-5`) answers instead of Jev: it runs as a minimal `claude -p` child (no tools, no MCP servers, no user plugins, no slash commands, no session file, a private empty working directory), its reply is checked against a JSON schema built for the call and again against the System One format, and a reply that does not fit (wrong type, option, level or probability range) is an error starting with `request: fallback`, never a made-up answer. A configured Jev that answers with an HTTP error status (4xx or 5xx) is taken over by Haiku (a 400 `exceed_context_size_error` follows the overflow mode instead), within the timeout that is left (the call's timeout less the time the Jev request used); a timeout or a network error stays an error. The server reads the variables from Claude Code's environment once when it starts, so set them before Claude Code starts (in the shell or in the settings' `env`), and restart Claude Code after a change. With only `TYPESAFE_API_KEY` set, the default endpoint `https://api.typesafe.ai/v1/systemone` is used.
+While none of `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` or `JEV_URL` is non-blank, Claude Haiku (pinned to `claude-haiku-5-5`) answers instead of Jev: it runs as a minimal Claude Code child (no tools, `--strict-mcp-config` so no MCP servers, no user plugins, no slash commands, no session file, a private empty working directory), its reply is checked against a JSON schema built for the call and again against the System One format, and a reply that does not fit (wrong type, option, level or probability range) is an error starting with `request: fallback`, never a made-up answer. A configured Jev that answers with an HTTP error status (4xx or 5xx) is taken over by Haiku (a 400 `exceed_context_size_error` follows the overflow mode instead), within the timeout that is left (the call's timeout less the time the Jev request used); a timeout, a network error or a 2xx reply that is not valid System One JSON stays an error. Jev's answers (probabilities, score, confidence, legend) are passed on as Jev returned them; only Haiku's are calibrated. The server reads the variables from Claude Code's environment once when it starts, so set them before Claude Code starts (in the shell or in the settings' `env`), and restart Claude Code after a change. With only `TYPESAFE_API_KEY` set, the default endpoint `https://api.typesafe.ai/v1/systemone` is used.
 
 ## Large states
 
