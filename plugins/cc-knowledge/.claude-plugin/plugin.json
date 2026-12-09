@@ -1,7 +1,7 @@
 {
   "name": "cc-knowledge",
-  "version": "2.2.6",
-  "description": "Answers questions about authoring Claude Code skills, agents, hooks, MCP servers, plugins and settings from bundled references, and reviews, creates, compresses and audits them.",
+  "version": "2.2.7",
+  "description": "Answers questions about Claude Code plugins and helps audit, create, compress, and review them.",
   "author": {
     "name": "Kwitsch"
   },
