@@ -1,6 +1,6 @@
 # statusbar
 
-Keeps Claude Code's status line current while long work runs: the folder, the git branch, the context use and the 5-hour and 7-day quota, refreshed after every turn and at least every 10 seconds, so hour-long workflows that complete no turn still show the current 5-hour quota. With the CodeRabbit CLI installed it also shows how many included CodeRabbit reviews are left.
+Keeps Claude Code's status line current while long work runs: the folder, the git branch, the context use and the 5-hour and 7-day quota, refreshed after every turn and at least every 10 seconds, so hour-long workflows that complete no turn still show the current 5-hour quota. It also hides Claude Code's permission-mode and "esc to interrupt" hint line. With the CodeRabbit CLI installed it also shows how many included CodeRabbit reviews are left.
 
 ## What it shows
 
@@ -14,6 +14,10 @@ Each field sits in its own rounded outlined box: `📂 <folder>`, `🌳 ⎇ <bra
 - CodeRabbit: `🐇 N`, the included reviews CodeRabbit still allows (`includedReviews.remaining` of `coderabbit usage --agent`), right-aligned at the edge of the status line; red when it is 0.
 
 Percentages are rounded half to even (60.5 % shows 60 %). A field's colour applies to both its text and its box border.
+
+## What it hides
+
+The dim hint line Claude Code draws under the prompt (the permission mode such as `auto mode on (shift+tab to cycle)`, `esc to interrupt`, `? for shortcuts` and the pills beside them, e.g. the PR number) is not drawn once the plugin has answered; it can show briefly at session start until the plugin's first answer arrives. Shift+tab still cycles the permission mode, but the active mode is no longer shown there.
 
 ## How it works
 
@@ -33,4 +37,5 @@ For the CodeRabbit figure the plugin looks for `coderabbit` in the absolute dire
 - A short view (fewer than 3 rows to spare, e.g. fullscreen with a task list) or a narrow terminal gets the plain line instead of the boxes. Wide characters (CJK, emoji) count double in the width check, so a long CJK folder or branch name switches to the plain line sooner.
 - The CodeRabbit figure is asked for at session start and then only after turns and usage updates: an idle session does not ask again until its next turn; a switch into another repository (or between directories outside git) shows no figure until the next turn.
 - No CodeRabbit figure without the `coderabbit` binary, in `claude -p` (no status line there). Only the number of included reviews left is shown; the other fields of the usage output are never shown.
-- No options: disable the plugin to get your command's own line back.
+- Claude Code's notification-bar warnings, e.g. "Couldn't install your organization's plugin marketplace", cannot be hidden by a plugin: fix the marketplace configuration or see `/plugin`.
+- No options: disable the plugin to get your command's own line and the hint line back.
