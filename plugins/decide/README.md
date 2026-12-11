@@ -31,6 +31,7 @@ The judge is jev-api's `request` tool: one request names the state of the task (
 - Your answer, or the decisions, go back to Claude as the next prompt (shown as a prompt from the decide plugin).
 - A dismissed question dialog closes the pane and notifies instead.
 - The turn that switches headless on raises no finish notification and no continue prompt; an open question in it is still decided.
+- While background work runs (a workflow, a subagent, a background shell or a monitor that the main conversation started), a turn end raises nothing, with headless on or off: decide neither judges it, nor notifies, nor sends a continue prompt. The session waits on that work, and the notification of each task or monitor event starts the next turn; the turn after the last task ended is handled as above. A task that never ends (a persistent monitor, a dev server left running in the background) keeps decide silent until it ends or is stopped with `TaskStop`.
 - A turn you interrupt raises nothing; a turn that ends on an API error or a refusal notifies "Turn ended: error." or "Turn ended: refusal.".
 - While headless is on, `AskUserQuestion` calls are refused with a message that tells Claude to put the question into its final answer instead.
 - When decide cannot read the stored headless mode, it counts as off (in `claude -p`: on).
