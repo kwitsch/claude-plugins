@@ -35,8 +35,8 @@
       "category": "productivity"
     },
     {
-      "name": "rc-enhancement",
-      "source": "./plugins/rc-enhancement",
+      "name": "decide",
+      "source": "./plugins/decide",
       "category": "productivity"
     },
     {
