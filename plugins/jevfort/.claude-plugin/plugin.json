@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "description": "Lets Jev answer simple prompts itself, pick each turn's effort and compact an idle chat before its cache expires.",
   "author": {
     "name": "Kwitsch"
