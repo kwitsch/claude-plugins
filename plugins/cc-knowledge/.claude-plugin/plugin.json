@@ -1,6 +1,6 @@
 {
   "name": "cc-knowledge",
-  "version": "2.2.7",
+  "version": "2.2.8",
   "description": "Answers questions about Claude Code plugins and helps audit, create, compress, and review them.",
   "author": {
     "name": "Kwitsch"
