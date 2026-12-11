@@ -54,7 +54,6 @@ When the answer names an absolute path of a markdown file (`.md`, at most 1 MiB,
 - In `claude -p` without a push transport `PushNotification` reports `no_transport` and the fallback has no surface, so no notification is shown.
 - The headless mode does not survive `/clear` or a new conversation.
 
-## With taskflow and rc-enhancement
+## With taskflow
 
-- taskflow's `decide` skill (`taskflow:decide`) is a different skill: it asks you through `AskUserQuestion`, which decide refuses while headless is on.
-- rc-enhancement blocks an answer that ends in a question once and makes Claude rewrite it; decide then judges the rewritten answer.
+- `/taskflow:build-task --headless` switches this mode on for the run (taskflow declares decide as a plugin dependency); taskflow's skills then write their open questions into their final answer, which decide decides.

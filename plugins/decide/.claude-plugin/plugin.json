@@ -1,6 +1,6 @@
 {
   "name": "decide",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Asks you about Claude's open questions and tells you when a turn ends, or decides them for you while you are away.",
   "author": {
     "name": "Kwitsch"
