@@ -6,7 +6,7 @@ description: >-
   --size=S|M|L|XL and returns the spec path. Invoked by build-task; not for
   direct use.
 argument-hint: "[--headless] [--size=S|M|L|XL] <draft path>"
-allowed-tools: ["Read", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-task"]
+allowed-tools: ["AskUserQuestion", "Read", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-task"]
 ---
 
 # spec-task — approved draft to reviewed spec
@@ -14,7 +14,7 @@ allowed-tools: ["Read", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-
 Turns the approved design draft at the given absolute path into a reviewed
 spec next to it. It runs the workflow script `taskflow:build-task-spec`,
 routes every conflict and every blocking finding left after the correction
-round through `taskflow:decide`, accepts the spec at size `L`/`XL` and ends
+round through a decision, accepts the spec at size `L`/`XL` and ends
 with its hand-over values (step 6). Contract:
 `[--headless] [--size=S|M|L|XL] <absolute input path>`. build-task calls it as
 its step 3. This skill runs inline: it calls the Workflow and Skill tools and
@@ -28,21 +28,17 @@ The `Plugin root:` value above is a plain text substitution, used only by the
 args fallback of step 4. Empty or unresolved → that fallback is unavailable;
 report the args error instead.
 
-> **Every decision goes through the `taskflow:decide` skill:**
-> `Skill(skill: "taskflow:decide", args: "[--headless] <JSON>")`, with
-> `--headless` exactly when this run got it (`HEADLESS`, step 1), where
-> `<JSON>` is one object
-> `{"content": [<strings>], "questions": [{"id", "question", "options", "context"}]}`
-> (1-4 questions, 2-4 options each, `context` optional);
-> never ask in plain prose and never call `AskUserQuestion` directly.
-> Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
-> decide output starting `decide:` → print `spec-task: <that output>` as the
-> last line and stop.
-> A decide return is never the end of the turn: the same message carries the
-> next step (a tool call, or the last line of this skill).
-
-Every stop below ends with one last line starting `spec-task: ` and no
-hand-over values. Input and output files stay on disk.
+> **Every decision is asked with `AskUserQuestion`:** first print the
+> `content` strings as one plain-text bullet list (skip it when empty), then
+> make one `AskUserQuestion` call with 1-4 questions, 2-4 options each: the
+> question text, the `options` verbatim as choices, `context` (optional) as
+> the question context and a header of at most 12 characters from the `id`;
+> free text arrives via "Other". `DECISIONS` = `[{id, answer}]`, the picked
+> option text or the "Other" text per question. Never ask in plain prose.
+> When decide's headless mode is on (`--headless`, `claude -p` or `/decide:headless on`), decide denies `AskUserQuestion`: hand the questions off one per turn. Write the `content` bullets, then the question as its own last paragraph (the question text with its `context`, so that no two questions of a run read the same), directly followed by its options as a bullet list and nothing after it, and end the turn there. decide answers with lines `- <question>` and `  -> <answer> (decided by ...)`: match each to its `id` by the question text; the answer is an option text or free text. Any other next prompt (decide's continue prompt: nothing was decided) → take the option that best fits the task, the safe and reversible one, and go on. The call's remaining questions are handed off the same way in the following turns.
+> Apart from that hand-off, a decision is never the end of the turn: the same message carries the next step (a tool call, or the skill's last line).
+> Every stop below ends with one last line starting `spec-task: ` and no
+> hand-over values. Input and output files stay on disk.
 
 ## 1. Parse
 
@@ -132,12 +128,12 @@ Branch on `status`:
   A finding with fewer than 2 options gets
   `"options": ["Resolve it with the smallest change to the input's intent", "Stop"]`.
   `content` = every finding of the return as `<severity>: <description>`. At
-  most 4 questions per decide call; more conflicts → further decide calls
+  most 4 questions per decision; more conflicts → further decisions
   before the resume. Any answer `Stop` →
   `spec-task: stopped by decision on a conflict: <OUTPUT_PATH>`, stop.
   Otherwise append every `{id, question, answer}` to `DECISIONS_SO_FAR` and
   resume.
-- `user_input_required` with `reason: "rounds_exhausted"` → one decide call
+- `user_input_required` with `reason: "rounds_exhausted"` → one decision
   with `content` = the blocking findings as `<severity>: <description>` and
   the question
   `{"id": "rounds-<n>", "question": "Blocking findings remain after the correction round. How should the spec continue?", "options": ["Run another correction round", "Accept the spec as is", "Stop"]}`.
@@ -159,7 +155,7 @@ Branch on `status`:
 
 1. Read the first 200 lines of `OUTPUT_PATH` (`limit: 200`; `Keypoints` is the
    spec's first section).
-2. One decide call with `content` = the spec's `Keypoints` bullets, one item
+2. One decision with `content` = the spec's `Keypoints` bullets, one item
    per bullet, verbatim, and the one question
    `{"id": "intent", "question": "Does this spec match the approved design? Proceed? Picking No requires describing the change.", "options": ["Yes — proceed", "No — needs changes"]}`.
 3. By answer:
@@ -170,7 +166,7 @@ Branch on `status`:
      `"findings": []`, handle its return as in step 4, then repeat this step
      from the new spec.
    - `No — needs changes` without corrections:
-     - Interactive: one clarifying decide call with
+     - Interactive: one clarifying decision with
        `{"id": "changes", "question": "What should change in the spec?", "options": ["Proceed as written after all", "Describe the change (via Other)"]}`.
        `Proceed as written after all` counts as `Yes — proceed`. The option
        `Describe the change (via Other)` itself → ask that call once more;
@@ -179,8 +175,7 @@ Branch on `status`:
 
 ## 6. Result
 
-With `HEADLESS`, first repeat every `Decided ...` line that decide printed in
-this invocation. Print no `RESULT:` line and no JSON: the values below stay in this skill's state and the caller reads them from this conversation. Close with one plain sentence (`spec-task done: ...`) and continue straight into the caller's next step in the same turn; this sentence is not the end of the turn.
+Print no `RESULT:` line and no JSON: the values below stay in this skill's state and the caller reads them from this conversation. Close with one plain sentence (`spec-task done: ...`) and continue straight into the caller's next step in the same turn; this sentence is not the end of the turn.
 
 Hand-over values: `path` = `OUTPUT_PATH`, `size` = `SIZE`, `reviewed` = `REVIEWED`
 (a boolean), `findings` = the last `complete` return's `minorFindings` plus any

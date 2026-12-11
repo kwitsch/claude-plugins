@@ -6,7 +6,7 @@ description: >-
   code-review), ship), all executed by prebuilt Workflow scripts shipped with this skill. Human
   checkpoints: open design questions, the intent confirmation and, in the spec
   and plan steps, conflicts and unresolved blocking findings, via the
-  decide skill (AskUserQuestion, or with --headless the advisor or a decider agent).
+  AskUserQuestion (with --headless the decide plugin decides them).
 argument-hint: "[--skip-branch-check] [--headless] [task-description]"
 allowed-tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash", "Workflow", "AskUserQuestion", "ToolSearch", "EnterWorktree", "Skill", "Agent", "mcp__taskflow__get-environment"]
 ---
@@ -49,23 +49,22 @@ skill only announces its steps as single plain-text lines ("Starting step N:
 …") — announcements are never questions and never substitute for a step's own
 required output.
 
-> **Every decision goes through the `taskflow:decide` skill:**
-> `Skill(skill: "taskflow:decide", args: "[--headless] <JSON>")`, with
-> `--headless` exactly when this run got it, where `<JSON>` is one object
-> `{"content": [<strings>], "questions": [{"id", "question", "options", "context"}]}`
-> (1-4 questions, 2-4 options each, `context` optional);
-> never ask in plain prose and never call `AskUserQuestion` directly.
-> Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
-> decide output starting `decide:` → surface it and stop.
-> A decide return is never the end of the turn: the same message carries the
-> next step's tool call.
-
+> **Every decision is asked with `AskUserQuestion`:** first print the
+> `content` strings as one plain-text bullet list (skip it when empty), then
+> make one `AskUserQuestion` call with 1-4 questions, 2-4 options each: the
+> question text, the `options` verbatim as choices, `context` (optional) as
+> the question context and a header of at most 12 characters from the `id`;
+> free text arrives via "Other". `DECISIONS` = `[{id, answer}]`, the picked
+> option text or the "Other" text per question. Never ask in plain prose.
+> When decide's headless mode is on (`--headless`, `claude -p` or `/decide:headless on`), decide denies `AskUserQuestion`: hand the questions off one per turn. Write the `content` bullets, then the question as its own last paragraph (the question text with its `context`, so that no two questions of a run read the same), directly followed by its options as a bullet list and nothing after it, and end the turn there. decide answers with lines `- <question>` and `  -> <answer> (decided by ...)`: match each to its `id` by the question text; the answer is an option text or free text. Any other next prompt (decide's continue prompt: nothing was decided) → take the option that best fits the task, the safe and reversible one, and go on. The call's remaining questions are handed off the same way in the following turns.
+> Apart from that hand-off, a decision is never the end of the turn: the same message carries the next step (a tool call, or the skill's last line).
 > **A sub-skill's return is never the end of the turn.** design-task,
-> spec-task, plan-task, decide and review-task finish inside this running
+> spec-task, plan-task and review-task finish inside this running
 > skill: the same message that follows their last line carries the next
 > step's tool call. Ending the turn there stalls a `--headless` run, because
-> no user message wakes it. The only turn endings are step 5's report and a
-> stop line.
+> no user message wakes it. The only turn endings are step 5's report, a stop
+> line and a headless decision hand-off (a decision's last paragraph, which
+> decide answers).
 
 `$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless` (bare
 boolean flags, no value, either order) — parse and strip both before
@@ -75,9 +74,11 @@ makes step 1 trust the
 already-checked-out work branch and skip its clean-tree check and worktree creation
 (see step 1). Callers that have already established the correct, clean work
 branch — notably `dispatch-task`, which always passes it — use this to avoid
-a redundant check. `--headless` makes every decision without the user
-(decide with `--headless`: the advisor or the `taskflow:decider` agent
-answers) and the run never waits for input; where an interactive run would
+a redundant check. `--headless` switches the decide plugin's headless mode
+on once, before step 1 (`Skill(skill: "decide:headless", args: "on")`; the
+mode stays on after the report, `/decide:headless off` ends it, and in
+`claude -p` it is always on): decide then decides every open question
+without the user and the run never waits for input; where an interactive run would
 ask again, a headless run stops with a report (design-task, spec-task and
 plan-task have these rules for their own steps, including the design's
 re-run cap and intent check).
@@ -245,8 +246,7 @@ Every pipeline file is session-only, never a repository file:
       the task text (what remains after the flags, not the flags themselves) as `<task text>`,
       with `--headless` prepended to `args` when this run got
       `--headless`, and follow it to its last line. design-task explores,
-      sizes, writes and reviews the design, routes its own decisions through
-      decide and runs the intent acceptance; that acceptance is the
+      sizes, writes and reviews the design, asks its own decisions and runs the intent acceptance; that acceptance is the
       pipeline's one human checkpoint on the design.
       - Hand-over values (the last line is no `design-task:` stop line) →
         `SIZE` = its `size`, `EXPLORE_PATH` = its `explorePath`,
@@ -294,7 +294,7 @@ Every pipeline file is session-only, never a repository file:
       this run got `--headless`; follow it to its report, then continue here.
       review-task commits pending changes and runs its stage workflow over
       `<BASE_BRANCH>...HEAD` (simplify, read-only review jobs, organize with a
-      spec check, fix with rereview), routes every fix that would contradict the spec through `decide` itself,
+      spec check, fix with rereview), asks about every fix that would contradict the spec itself,
       commits each stage's edits and prints `Size:`, the line
       `Review level: <level> (size <X>)` (it owns the size → level table) and
       an `Environment:` line. review-task stopped on an error (branch guard,
@@ -336,7 +336,4 @@ Every pipeline file is session-only, never a repository file:
    accepted), and the `ship` outcome from the ship
    return (PR/MR url, CI status; on `ci_failed`/`blocked` state plainly what
    the human must pick up) — or "PR/MR skipped at the user's request".
-   With `--headless`, the report also lists every `Decided ...` line that
-   decide printed, including the decide calls inside design-task, spec-task
-   and plan-task.
    Merging the PR/MR is not this skill's job.

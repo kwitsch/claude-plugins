@@ -5,7 +5,7 @@ description: >-
   then runs a simplify, review, organize and fix workflow over the branch diff
   against its base, at a depth taken from --size (S/M/L/XL) or sized
   automatically. With --spec, fixes that would contradict the spec go
-  through the decide skill. Use when the user asks to review, audit or check
+  through AskUserQuestion. Use when the user asks to review, audit or check
   the current branch's changes.
 argument-hint: "[--headless] [--size=S|M|L|XL] [--spec=<path>] [base ref]"
 allowed-tools: ["Read", "Bash", "Skill", "ToolSearch", "mcp__taskflow__size-task", "mcp__taskflow__get-environment", "Workflow", "AskUserQuestion", "Agent"]
@@ -23,7 +23,7 @@ depth derived from the task size, plus `ponytail:ponytail-review`,
 (dedupe, severity, and with `--spec` a check of every fix against the spec)
 and Fix (applies the findings, commits, rereviews; at most 2 rounds). The
 workflow never applies a fix that would contradict the spec: this skill puts
-each one to `taskflow:decide` and sends the chosen ones back through the Fix
+each one to the user (`AskUserQuestion`) and sends the chosen ones back through the Fix
 stage. This skill runs inline: it calls the `Skill` and `Workflow` tools and
 must keep their results, so never run it as `context: fork`. It never
 pushes, opens a PR/MR or merges; `build-task` calls it as its Review step
@@ -42,19 +42,18 @@ report the args error instead.
 
 ## Decisions
 
-Every decision of this skill goes through
-`Skill(skill: "taskflow:decide", args: "[--headless] <JSON>")` with
-`--headless` exactly when this run got it (`HEADLESS`, step 1), where
-`<JSON>` is one object
-`{"content": [<strings>], "questions": [{"id", "question", "options", "context"}]}`
-(1-4 questions, 2-4 options each, `context` optional), and use the answers
-from its final `DECISIONS:` line; never call `AskUserQuestion` directly.
+Every decision of this skill is asked with `AskUserQuestion`: first print
+the `content` strings as one plain-text bullet list (skip it when empty), then
+make one call with 1-4 questions, 2-4 options each: the question text, the
+`options` verbatim as choices, `context` (optional) as the question context
+and a header of at most 12 characters from the `id`; free text arrives via
+"Other". `DECISIONS` = `[{id, answer}]`, the picked option text or the
+"Other" text per question. Never ask in plain prose. When decide's headless mode is on (`--headless`, `claude -p` or `/decide:headless on`), decide denies `AskUserQuestion`: hand the questions off one per turn. Write the `content` bullets, then the question as its own last paragraph (the question text with its `context`, so that no two questions of a run read the same), directly followed by its options as a bullet list and nothing after it, and end the turn there. decide answers with lines `- <question>` and `  -> <answer> (decided by ...)`: match each to its `id` by the question text; the answer is an option text or free text. Any other next prompt (decide's continue prompt: nothing was decided) → take the option that best fits the task, the safe and reversible one, and go on. The call's remaining questions are handed off the same way in the following turns.
 review-task's own decision point is step 9: spec conflicts of the simplify
 commit and of review findings. The workflow's agents never ask: they take
-the conservative choice and report it. A decide output starting `decide:` →
-note it for the report and continue as step 9 says.
-A decide return is never the end of the turn: the same message carries the
-next step (a tool call, or step 12's report).
+the conservative choice and report it. Apart from the headless hand-off above,
+a decision is never the end of the turn: the same message carries the next
+step (a tool call, or step 12's report).
 
 ## 1. Parse arguments
 
@@ -169,20 +168,20 @@ run). In every other state change nothing here: step 11 refuses the commit.
 ## 9. Spec decisions
 
 Only when the return has a `simplifySpecConflict` or a non-empty
-`specFindings`. `--headless` is forwarded to every decide call.
+`specFindings`. Every decision below follows the Decisions section.
 
 With `--spec`, the simplify job already undid every simplify edit that contradicts a spec decision
 before its commit; the spec check of the simplify commit stays the independent verification, and the
 Keep/Revert below still applies when it reports a conflict.
 
 - **Simplify commit.** An empty `simplifySpecConflict.commit` is resolved
-  BEFORE the decide call: run `git log --reverse --format="%h %s" <START>..HEAD`
+  BEFORE the decision: run `git log --reverse --format="%h %s" <START>..HEAD`
   and pick the commit whose subject is the simplify job's commit subject
   (`Simplify branch changes`, from the simplify prompt in the script). No such
-  commit → nothing was committed: no decide call, one line in step 12.
+  commit → nothing was committed: no decision, one line in step 12.
   `git revert` never runs with an empty hash. Before any revert run `git branch --show-current`; when
   it differs from `BRANCH_NAME`, skip the revert, report that in step 12 and
-  keep the simplify commit. Otherwise one decide call with `content` = [the
+  keep the simplify commit. Otherwise one decision with `content` = [the
   `<hash> <subject>` of `simplifySpecConflict.commit`, its `decision`, its
   `reason`] and the question
   `{"id": "simplify-<short hash>", "question": "The simplify commit reverses a spec decision. Keep it or revert it?", "options": ["Keep", "Revert with git revert"]}`.
@@ -190,15 +189,13 @@ Keep/Revert below still applies when it reports a conflict.
   revert (the Fix stage may have changed the same lines) → run
   `git revert --abort`, then stop and go to step 12 with git's output, so no
   half-applied revert is left in the tree. "Keep" → change nothing.
-- **Findings.** Decide calls of at most 4 questions each, in `specFindings`
+- **Findings.** Decisions of at most 4 questions each, in `specFindings`
   order. Per finding:
   `{"id": "<finding id>", "question": "Fix this finding against the spec, or keep the spec's implementation?", "options": ["Fix against the spec", "Keep the spec implementation"], "context": "<severity> <file>:<line> <title>"}`.
   `content`: one bullet per finding of that call,
   `<id>: <detail> Proposed fix: <fix> Spec decision: <decision>`. Collect
   every finding answered "Fix against the spec", as its full object from
   `specFindings`, into `CHOSEN`.
-- A decide output starting `decide:` → every finding of that call is kept
-  as the spec has it (the simplify commit is kept); note it for the report.
 
 ## 10. Decided fixes
 
@@ -249,7 +246,6 @@ The last message of the skill, plain text:
 - the spec decisions and their outcome: fixed against the spec, kept as the
   spec has it, simplify commit kept or reverted;
 - every skipped or failed step (`review-task: <stage>: <error>`, a commit
-  failure, dirty paths left, a `decide:` output);
-- with `--headless`, every `Decided ...` line that decide printed.
+  failure, dirty paths left).
 
 No push, no PR/MR.

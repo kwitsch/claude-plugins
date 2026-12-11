@@ -115,12 +115,12 @@ return. Every return except `error` carries `explorePath` (= `EXPLORE_PATH`),
 
 ### `status: 'blocked'` — a decision is needed
 
-| Field       | Meaning                                                                                                                                          |
-| :---------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage`     | `Explore` or `Design`                                                                                                                            |
-| `reason`    | Why the run stopped                                                                                                                              |
-| `keypoints` | Current Keypoints — only for open design questions (D4)                                                                                          |
-| `questions` | 1-4 entries `{id, question, options[2-4], whyItMatters}` — decide-ready; map `whyItMatters` to decide's `context`; free text arrives via "Other" |
+| Field       | Meaning                                                                                                                                                  |
+| :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage`     | `Explore` or `Design`                                                                                                                                    |
+| `reason`    | Why the run stopped                                                                                                                                      |
+| `keypoints` | Current Keypoints — only for open design questions (D4)                                                                                                  |
+| `questions` | 1-4 entries `{id, question, options[2-4], whyItMatters}` — decision-ready; map `whyItMatters` to the question's `context`; free text arrives via "Other" |
 
 | Case | Trigger                                                      | `reason`                                                                                     | `questions`                                                                                                      |
 | :--- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |

@@ -127,7 +127,7 @@ const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || DESIGN_MOD
 const NO_NARRATION = "No narrative text between tool calls — call tools silently and speak only in your final message (the report or structured output). Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.";
 
 const MAX_PARALLEL_EXPLORES = 4;
-const MAX_OPEN_QUESTIONS = 4; // question limit of the decide skill in the orchestrator
+const MAX_OPEN_QUESTIONS = 4; // AskUserQuestion's question limit
 // Decide-ready answer options of the blocked exits.
 const REEXPLORE = "Re-run explore";
 const RETRY = "Retry the design";
