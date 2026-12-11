@@ -1,6 +1,6 @@
 {
   "name": "taskflow",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Runs a spec-driven design and delivery pipeline for a task and reviews and fixes a branch's changes.",
   "author": {
     "name": "Kwitsch"
