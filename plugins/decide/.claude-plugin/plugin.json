@@ -1,8 +1,17 @@
 {
   "name": "decide",
-  "version": "0.0.3",
-  "description": "Adds no functionality yet.",
+  "version": "0.1.0",
+  "description": "Asks you about Claude's open questions and tells you when a turn ends, or decides them for you while you are away.",
   "author": {
     "name": "Kwitsch"
-  }
+  },
+  "keywords": [
+    "decisions",
+    "interaction",
+    "notifications"
+  ],
+  "dependencies": [
+    "jev-api"
+  ],
+  "types": "./types/decide.d.ts"
 }
