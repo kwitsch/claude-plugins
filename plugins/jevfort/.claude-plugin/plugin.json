@@ -1,7 +1,7 @@
 {
   "name": "jevfort",
-  "version": "0.16.4",
-  "description": "Lets Jev answer simple prompts itself, pick each turn's effort and compact an idle chat before its cache expires.",
+  "version": "0.17.0",
+  "description": "Lets Jev answer simple prompts itself and pick each turn's effort.",
   "author": {
     "name": "Kwitsch"
   },
@@ -19,7 +19,7 @@
     "routing": {
       "type": "boolean",
       "title": "Effort routing",
-      "description": "Choose the effort of every turn by Jev's estimate and show the effort row above the prompt. Off: turns run at the session effort and the effort row is hidden (the cache countdown stays).",
+      "description": "Choose the effort of every turn by Jev's estimate and show the effort row above the prompt. Off: turns run at the session effort and the effort row is hidden.",
       "default": true
     },
     "stepEffort": {
@@ -45,30 +45,6 @@
       "title": "Pick subagent types",
       "description": "Let Jev switch a general-purpose subagent to a specialised type when it is confident.",
       "default": true
-    },
-    "autoCompactPercent": {
-      "type": "number",
-      "title": "Auto-compact from context fill (%)",
-      "description": "When the prompt cache is about to expire (10 minutes left, or already cold) and the context is at least this full, the idle chat is compacted by itself. 0 turns it off.",
-      "min": 0,
-      "max": 100,
-      "default": 20
-    },
-    "taskCompactPercent": {
-      "type": "number",
-      "title": "Compact at task end from context fill (%)",
-      "description": "From this context fill, the first turn Jev judges to have closed a task (not an intermediate result) ends with a compaction. 0 turns it off.",
-      "min": 0,
-      "max": 100,
-      "default": 80
-    },
-    "forceCompactPercent": {
-      "type": "number",
-      "title": "Force compaction from context fill (%)",
-      "description": "From this context fill, the next turn end compacts without asking Jev, when no task end came before. 0 turns it off.",
-      "min": 0,
-      "max": 100,
-      "default": 95
     },
     "minEffort": {
       "type": "string",
