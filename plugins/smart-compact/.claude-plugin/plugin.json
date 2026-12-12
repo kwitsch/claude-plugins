@@ -1,0 +1,39 @@
+{
+  "name": "smart-compact",
+  "version": "0.1.0",
+  "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, on demand from a skill, and warns while the built-in auto-compact is on.",
+  "author": {
+    "name": "Kwitsch"
+  },
+  "keywords": [
+    "compact",
+    "context",
+    "cache"
+  ],
+  "userConfig": {
+    "cold_cache": {
+      "type": "number",
+      "title": "Cold-cache compaction from context fill (%)",
+      "description": "When the prompt cache has 10 minutes left (only the 1-hour cache counts) and the context is at least this full, the idle chat is compacted. 0 turns it off.",
+      "min": 0,
+      "max": 100,
+      "default": 20
+    },
+    "weak_limit": {
+      "type": "number",
+      "title": "Turn-end compaction from context fill (%)",
+      "description": "At a turn end with no background work running, the chat is compacted when the context is at least this full. 0 turns it off.",
+      "min": 0,
+      "max": 100,
+      "default": 60
+    },
+    "hard_limit": {
+      "type": "number",
+      "title": "Forced turn-end compaction from context fill (%)",
+      "description": "At a turn end, background work or not, the chat is compacted when the context is at least this full. 0 turns it off.",
+      "min": 0,
+      "max": 100,
+      "default": 95
+    }
+  }
+}
