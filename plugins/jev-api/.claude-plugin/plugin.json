@@ -1,6 +1,6 @@
 {
   "name": "jev-api",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Lets Claude put yes/no, choice and score questions about a text to TypeSafe's Jev System One in one request.",
   "author": {
     "name": "Kwitsch"
