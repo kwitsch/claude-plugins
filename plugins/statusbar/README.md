@@ -1,19 +1,17 @@
 # statusbar
 
-Keeps Claude Code's status line current while long work runs: the folder, the git branch, the context use and the 5-hour and 7-day quota, refreshed after every turn and at least every 10 seconds, so hour-long workflows that complete no turn still show the current 5-hour quota. With the CodeRabbit CLI installed it also shows how many included CodeRabbit reviews are left.
+Keeps Claude Code's status line current while long work runs: the folder, the git branch, the context use and the 5-hour and 7-day quota, refreshed after every turn and at least every 10 seconds, so hour-long workflows that complete no turn still show the current 5-hour quota. With the CodeRabbit CLI installed it also shows how many included CodeRabbit reviews are left. While the smart-compact plugin is installed the context figure is left out, because smart-compact already acts on it.
 
 ## What it shows
 
-The line `📂 <folder> | 🌳 ⎇ <branch> | 🗃️ <context>% | 🕔 <5-hour>% | 🗓️ <7-day>%`, with `🐇 <reviews left>` at the right edge. It is always one row.
+The line `📂 <folder> | 🌳 ⎇ <branch> | 🗃️ <context>% | 🕔 <5-hour>% | 🗓️ <7-day>%`, with `🐇 <reviews left>` at the right edge. It is always one row. The `🗃️ <context>%` segment is omitted while smart-compact is installed (its `compact` tool is registered).
 
 - Folder: inside a git repository the name of the main checkout's directory, also from a subdirectory and from a linked worktree, so it stays the same when you switch into a worktree; outside git the last part of the session's directory, in red.
 - Branch: the checked-out branch (`feature/x` stays whole); a detached HEAD shows the first 7 characters of its commit hash; no branch segment outside git. Prefixed with 🌳 when the session's directory lies in a linked worktree (`git worktree add`); main checkouts and submodules show no 🌳.
-- Context: green up to 60 %, yellow up to 80 %, red above; `0%` without colour while Claude Code has no figure yet.
+- Context: green up to 60 %, yellow up to 80 %, red above; `0%` without colour while Claude Code has no figure yet. Omitted while smart-compact is installed (its `compact` tool is registered); when smart-compact starts later the figure disappears at the next refresh, within about 10 seconds.
 - 5-hour quota: green below 80 %, yellow from 80 %, red from 90 %; `0%` without colour while there is no figure.
 - 7-day quota: green below 80 %, yellow from 80 %, red from 90 %; `0%` without colour while Claude Code reports none. After `/clear` the line is redrawn at once.
 - CodeRabbit: `🐇 N`, the included reviews CodeRabbit still allows (`includedReviews.remaining` of `coderabbit usage --agent`), right-aligned at the edge of the status line; red when it is 0.
-
-The plugin also removes the `(shift+tab to cycle)` and `esc to interrupt` texts from the hint line under the prompt; background-task pills and `? for shortcuts` stay. The permission-mode label itself (`auto mode on`) is drawn by Claude Code and cannot be hidden by a plugin; with an empty hint a ` ·` stays after it.
 
 Percentages are rounded half to even (60.5 % shows 60 %). A field's colour applies to its text.
 

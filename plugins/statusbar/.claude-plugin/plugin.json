@@ -1,6 +1,6 @@
 {
   "name": "statusbar",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Keeps the status line's folder, git branch, context use and 5-hour and 7-day quota current while long work runs.",
   "author": {
     "name": "Kwitsch"
