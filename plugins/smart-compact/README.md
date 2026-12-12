@@ -4,7 +4,7 @@ Compacts the conversation at the right moment instead of at the window's edge.
 
 - **Auto-compact switch:** the built-in auto-compact (`/config`) is switched off at session start and kept off; only when that is not possible (a setting locked by policy) a toast warns instead.
 - **Tool `compact`** for skills and the model: queues a compaction for the end of the current turn, then the conversation continues.
-- **Cache countdown** above the prompt: `cache 58m`, in the normal colour until 10 minutes before the cold-cache compaction, then yellow turning red as it nears; `cache cold` once lapsed and `cache compacted` after the cold-cache compaction.
+- **Cache countdown** in the prompt's hint line: `context 42% • cache 58m` (the context fill and the 1-hour prompt cache's minutes left). The context part is left out while the fill is missing or 0, the cache part until a cache exists (neither shows before the first prompt). After a compaction the cache part reads `compacted` until the next response, then the minutes return. Terminal only.
 - **Cold cache** (`cold_cache`, default 20 %): the idle chat is compacted when its prompt cache has 10 minutes left and the context is at least this full.
 - **Weak limit** (`weak_limit`, default 60 %): a turn end compacts when no background work runs and the context is at least this full.
 - **Hard limit** (`hard_limit`, default 95 %): a turn end compacts regardless of background work.
