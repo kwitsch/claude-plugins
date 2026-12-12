@@ -63,6 +63,11 @@
       "name": "statusbar",
       "source": "./plugins/statusbar",
       "category": "productivity"
+    },
+    {
+      "name": "smart-compact",
+      "source": "./plugins/smart-compact",
+      "category": "productivity"
     }
   ]
 }
