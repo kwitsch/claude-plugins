@@ -1,0 +1,13 @@
+{
+  "name": "widget-space",
+  "version": "0.1.0",
+  "description": "Adds widgets from other plugins above the prompt, in the status line and in the prompt hint, each one hideable and movable through /widgets.",
+  "author": {
+    "name": "Kwitsch"
+  },
+  "keywords": [
+    "interaction",
+    "ui"
+  ],
+  "types": "./types/widget-space.d.ts"
+}

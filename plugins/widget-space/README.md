@@ -1,0 +1,67 @@
+# widget-space
+
+Adds widgets from other plugins in three places: the toolbar above the prompt, the statusbar in the status line and the infobar in the prompt hint. `/widgets` lets you switch each place on or off, hide each widget and change their order.
+
+## The places
+
+- **Toolbar** (`toolbar`): one row directly above the prompt with status texts and buttons, one space apart. Shown by default.
+- **Statusbar** (`statusbar`): one line of colored status texts under the output of your `statusLine` command. Off by default: turn it on with `Show Statusbar` in `/widgets`.
+- **Infobar** (`infobar`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it. Shown by default.
+- A place is drawn only when it is switched on and has at least one shown widget with content.
+- Each place draws its widgets in your saved order (see `/widgets`). Widgets you never moved follow in the order they first registered.
+- Three kinds of widget:
+  - **status text**: a line of strings, each with its own color, bold or dim (for example an effort row `low  medium  high`). In the toolbar and the statusbar.
+  - **button**: drawn as `[ label ]`, in the toolbar only. Pressing it runs an action of the plugin that registered it. When the action fails, a transcript line says `widget-space: <title> failed: <reason>`.
+  - **info text**: one plain string, in the infobar only.
+- Nothing is drawn in `claude -p`. The row also stays empty while a survey holds the band.
+
+### Status line notes
+
+- The status line shows your `statusLine` command's output first and the widgets' line under it.
+- Claude Code cuts the combined text at the rows it has to spare (at most five), so a tall command output can push the widgets' line off.
+- A plugin that replaces the status line text after widget-space can drop the widgets' line.
+- Claude Code draws the status line dim.
+
+## Show, hide and order widgets: `/widgets`
+
+`/widgets` opens a side pane with one tab per place: `Toolbar`, `Statusbar` and `Infobar`. The active tab is highlighted. Under the tabs, a checkbox `✔️ Show <Tab>` or `✖️ Show <Tab>` says whether that place is drawn; press it to switch. The toolbar and the infobar are shown by default, the statusbar is not. The tab then lists its widgets in the order they are drawn, one row each: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
+
+- The toggle: `✔️` means shown, `✖️` means hidden. Press it to switch.
+- `↑` and `↓` move the widget one step within its place. At the top or the bottom the arrow is dim and does nothing.
+
+`Close` closes the pane. Your choices, the shown places, the hidden widgets and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
+
+## For plugin authors
+
+Depend on widget-space (`"dependencies": ["widget-space"]` in your plugin manifest) and register or update a widget from your mod with:
+
+```ts
+await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
+```
+
+The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/widget-space.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
+
+| Field      | Kind       | Rule                                                                                                                                                                      |
+| ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | all        | `^[a-z0-9][a-z0-9-]{0,31}$`, unique per plugin across all places                                                                                                          |
+| `title`    | all        | non-empty, at most 40 characters (the name in `/widgets`)                                                                                                                 |
+| `category` | all        | required: `toolbar`, `statusbar` or `infobar`                                                                                                                             |
+| `kind`     | all        | `statustext` or `button` in `toolbar`; `statustext` in `statusbar`; `infotext` in `infobar`                                                                               |
+| `parts`    | statustext | at most 16 of `{ text, color?, bold?, dim? }`; `text` at most 80 characters; `color` one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray` |
+| `label`    | button     | non-empty, at most 40 characters                                                                                                                                          |
+| `press`    | button     | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool` key, at most 4096 characters of JSON |
+| `text`     | infotext   | a string, at most 80 characters                                                                                                                                           |
+
+- The owner of a widget is the calling plugin, taken from the call's origin. A call without a plugin origin (a model call) is denied.
+- A plugin registers at most 8 widgets, and there are at most 32 in all, counted across all places.
+- A call with an `id` you already registered replaces that widget in place, so send new content the same way.
+- With another `category`, that call moves the widget to the new place. The widget keeps its hidden state and its position in the user's order.
+- There is no removal. A status text with zero parts or an empty info text draws nothing.
+- Texts are cleaned: control characters and line breaks become spaces, and longer texts are cut.
+- A press calls your `press.tool` with `press.input` from widget-space's own `ui.press` hook. Serve that tool in a `tool.call` hook of your mod (a tool registered with `$.tool.register`). To update your button from there (new label, next input), call `set_widget` again.
+- The registry lasts for the session and survives a reload of widget-space. Send your widgets at your own `session.start`. That first call can be refused while widget-space is still registering its tool: retry at the next `turn.start` and on every content change.
+- Unknown fields are ignored; the fields of the other kinds are dropped.
+
+## Permissions
+
+`set_widget` is registered with `$.tool.register`, so it runs without a permission check. It is hidden from the model, and calls that do not come from a plugin are denied. A button runs only a tool of the plugin that registered it.
