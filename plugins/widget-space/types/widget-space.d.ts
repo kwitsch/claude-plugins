@@ -39,6 +39,8 @@ declare module "claude-code" {
       order: Array<string>;
       /** Places the user renders; mirrors $.store "enabled". */
       enabled: Array<WidgetSpaceCategory>;
+      /** Places whose built-in spacer is on; mirrors $.store "spacers". */
+      spacers: Array<"toolbar" | "statusbar">;
       /** The /widgets pane's active tab (session only). */
       tab: WidgetSpaceCategory;
     };
