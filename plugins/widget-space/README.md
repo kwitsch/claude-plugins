@@ -15,6 +15,19 @@ Adds widgets from other plugins in three places: the toolbar above the prompt, t
   - **info text**: one plain string, in the infobar only.
 - Nothing is drawn in `claude -p`. The row also stays empty while a survey holds the band.
 
+### Built-in statusbar widgets
+
+widget-space registers five statustexts of its own in the statusbar, taken over from the repo's `statusbar` plugin (without its CodeRabbit segment). They are refreshed at session start, after each turn and every 10 seconds, and can be hidden and moved in `/widgets` like any other widget:
+
+- `📂 <folder>`: the main checkout's name inside git (also from a subdirectory or a linked worktree), the working directory's name in red outside git.
+- `⎇ <branch>`: the branch or the short hash of a detached HEAD, prefixed with `🌳` in a linked worktree. Nothing outside git.
+- `🗃️ <n>%`: the context fill, green up to 60 %, yellow up to 80 %, red above; `0%` before Claude Code has a figure.
+- `🕔 <n>%` and `🗓️ <n>%`: the 5-hour and the 7-day quota, green below 80 %, yellow from 80 %, red from 90 %; `0%` without a figure.
+
+Widget-space also registers one infobar widget, **Context (infobar)**: `💾 <n>%`, the context fill in the statusbar widget's rounding (`💾 0%` without a figure). The infobar is plain text, so it has no color. It is **off by default**: the first time widget-space runs it hides this widget; turn it on with its toggle on the `Infobar` tab of `/widgets`. Your choice then stays, also when you turn it on.
+
+The six built-in widgets count towards the 8 widgets per plugin and the 32 in all.
+
 ### Status line notes
 
 - The status line shows your `statusLine` command's output first and the widgets' line under it.
