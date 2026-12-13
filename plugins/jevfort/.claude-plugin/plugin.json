@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Lets Jev answer simple prompts itself and pick each turn's effort.",
   "author": {
     "name": "Kwitsch"
@@ -13,13 +13,14 @@
     "effort"
   ],
   "dependencies": [
-    "jev-api"
+    "jev-api",
+    "widget-space"
   ],
   "userConfig": {
     "routing": {
       "type": "boolean",
       "title": "Effort routing",
-      "description": "Choose the effort of every turn by Jev's estimate and show the effort row above the prompt. Off: turns run at the session effort and the effort row is hidden.",
+      "description": "Choose the effort of every turn by Jev's estimate and show the effort row in the toolbar. Off: turns run at the session effort and the toolbar widgets are not sent.",
       "default": true
     },
     "stepEffort": {
