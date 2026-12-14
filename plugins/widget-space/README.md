@@ -4,15 +4,16 @@ Adds widgets from other plugins in three places: the toolbar above the prompt, t
 
 ## The places
 
-- **Toolbar** (`toolbar`): one row in a thin dim frame directly above the prompt with status texts and buttons, one space apart. Shown by default.
+- **Toolbar** (`toolbar`): one row in a thin dim frame directly above the prompt with status texts, buttons and checkboxes, one space apart. Shown by default.
 - **Statusbar** (`statusbar`): one line of colored status texts under the output of your `statusLine` command. Off by default: turn it on with `Show Statusbar` in `/widgets`.
 - **Infobar** (`infobar`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it. Shown by default.
 - A place is drawn only when it is switched on and has at least one shown widget with content.
 - **Spacer**: the toolbar and the statusbar each have one built-in spacer, off by default. Switched on and moved in `/widgets`, it pushes every widget after it to the right edge of the row or the line. A place whose only shown item is the spacer draws nothing.
 - Each place draws its widgets in your saved order (see `/widgets`). Widgets you never moved follow in the order they first registered.
-- Three kinds of widget:
+- Four kinds of widget:
   - **status text**: a line of strings, each with its own color, bold or dim (for example an effort row `low  medium  high`). In the toolbar and the statusbar.
   - **button**: drawn as `[ label ]`, in the toolbar only. Pressing it runs an action of the plugin that registered it. When the action fails, a transcript line says `widget-space: <title> failed: <reason>`.
+  - **checkbox**: drawn as a button `✔️ <label>` when checked and `✖️ <label>` when not, in the toolbar only. Pressing it flips the box at once and runs an action of the plugin that registered it, which is told the new state. When the action fails, the box goes back to its previous state and a transcript line says `widget-space: <title> failed: <reason>`.
   - **info text**: one plain string, in the infobar only.
 - Nothing is drawn in `claude -p`. The row also stays empty while a survey holds the band.
 
@@ -39,13 +40,13 @@ The six built-in widgets count towards the 8 widgets per plugin and the 32 in al
 
 ## Show, hide and order widgets: `/widgets`
 
-`/widgets` opens a side pane with three areas: `Tabs`, `Settings` and `Widgets`. `Tabs` holds one tab per place: `Toolbar`, `Statusbar` and `Infobar`; the active tab is highlighted. `Settings` holds a checkbox `✔️ Show <Tab>` or `✖️ Show <Tab>` that says whether that place is drawn; press it to switch. The toolbar and the infobar are shown by default, the statusbar is not. `Widgets` lists the active tab's widgets in the order they are drawn, as a table with one row per widget and the arrows aligned in columns: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
+`/widgets` opens a side pane with three areas: `Tabs`, `Settings` and `Widgets`. `Tabs` holds one tab per place: `Toolbar`, `Statusbar` and `Infobar`; the active tab is highlighted. `Settings` holds a checkbox `✔️ Show <Tab>` or `✖️ Show <Tab>` that says whether that place is drawn; press it to switch; the Statusbar tab adds `✔️ Separator` / `✖️ Separator`, which switches the `·` between the statusbar widgets (a single space when off, on by default). The toolbar and the infobar are shown by default, the statusbar is not. `Widgets` lists the active tab's widgets in the order they are drawn, as a table with one row per widget and the arrows aligned in columns: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
 
 - The toggle: `✔️` means shown, `✖️` means hidden. Press it to switch.
 - `↑` and `↓` move the widget one step within its place. At the top or the bottom the arrow is dim and does nothing.
 - The Toolbar and Statusbar tabs also list one `Spacer (widget-space)` row. `✔️` means the spacer is on, `✖️` off (the default); press it to switch. Move it with `↑` and `↓` like a widget: every shown widget after it is drawn at the right edge. Its default slot is the end of the place, so move it up to see an effect. Plugins cannot register, hide or remove it.
 
-Close the pane with its X in the title bar. Your choices, the shown places, the hidden widgets, the spacers and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
+Close the pane with its X in the title bar. Your choices, the shown places, the hidden widgets, the spacers, the separator and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
 
 ## For plugin authors
 
@@ -55,18 +56,26 @@ Depend on widget-space (`"dependencies": ["widget-space"]` in your plugin manife
 await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
 ```
 
-The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/widget-space.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
+A checkbox registers the same way, with `checked` and `onChanged` in place of `label` and `press`:
 
-| Field      | Kind       | Rule                                                                                                                                                                      |
-| ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | all        | `^[a-z0-9][a-z0-9-]{0,31}$`, unique per plugin across all places                                                                                                          |
-| `title`    | all        | non-empty, at most 40 characters (the name in `/widgets`)                                                                                                                 |
-| `category` | all        | required: `toolbar`, `statusbar` or `infobar`                                                                                                                             |
-| `kind`     | all        | `statustext` or `button` in `toolbar`; `statustext` in `statusbar`; `infotext` in `infobar`                                                                               |
-| `parts`    | statustext | at most 16 of `{ text, color?, bold?, dim? }`; `text` at most 80 characters; `color` one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray` |
-| `label`    | button     | non-empty, at most 40 characters                                                                                                                                          |
-| `press`    | button     | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool` key, at most 4096 characters of JSON |
-| `text`     | infotext   | a string, at most 80 characters                                                                                                                                           |
+```ts
+await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless", input: { scope: "session" } } });
+```
+
+The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/index.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
+
+| Field       | Kind             | Rule                                                                                                                                                                                                                                       |
+| ----------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`        | all              | `^[a-z0-9][a-z0-9-]{0,31}$`, unique per plugin across all places                                                                                                                                                                           |
+| `title`     | all              | non-empty, at most 40 characters (the name in `/widgets`)                                                                                                                                                                                  |
+| `category`  | all              | required: `toolbar`, `statusbar` or `infobar`                                                                                                                                                                                              |
+| `kind`      | all              | `statustext`, `button` or `checkbox` in `toolbar`; `statustext` in `statusbar`; `infotext` in `infobar`                                                                                                                                    |
+| `parts`     | statustext       | at most 16 of `{ text, color?, bold?, dim? }`; `text` at most 80 characters; `color` one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray`                                                                  |
+| `label`     | button, checkbox | non-empty, at most 40 characters                                                                                                                                                                                                           |
+| `press`     | button           | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool` key, at most 4096 characters of JSON                                                                  |
+| `checked`   | checkbox         | a boolean, required: whether the box is checked                                                                                                                                                                                            |
+| `onChanged` | checkbox         | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool`, `tool_use_id`, `consent`, `agentId`, `requestMeta` or `checked` key, at most 4096 characters of JSON |
+| `text`      | infotext         | a string, at most 80 characters                                                                                                                                                                                                            |
 
 - The owner of a widget is the calling plugin, taken from the call's origin. A call without a plugin origin (a model call) is denied.
 - A plugin registers at most 8 widgets, and there are at most 32 in all, counted across all places.
@@ -75,9 +84,10 @@ The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The type
 - There is no removal. A status text with zero parts or an empty info text draws nothing.
 - Texts are cleaned: control characters and line breaks become spaces, and longer texts are cut.
 - A press calls your `press.tool` with `press.input` from widget-space's own `ui.press` hook. Serve that tool in a `tool.call` hook of your mod (a tool registered with `$.tool.register`). To update your button from there (new label, next input), call `set_widget` again.
+- A checkbox press flips the box at once, then calls your `onChanged.tool` from widget-space's own `ui.press` hook with `{ ...onChanged.input, checked: <new state> }`. A denied or failed call restores the previous state (unless you registered the widget again meanwhile: your latest registration wins) and writes `widget-space: <title> failed: <reason>`. Update the state yourself by calling `set_widget` again with the same id and a new `checked`.
 - The registry lasts for the session and survives a reload of widget-space. Send your widgets at your own `session.start`. That first call can be refused while widget-space is still registering its tool: retry at the next `turn.start` and on every content change.
 - Unknown fields are ignored; the fields of the other kinds are dropped.
 
 ## Permissions
 
-`set_widget` is registered with `$.tool.register`, so it runs without a permission check. It is hidden from the model, and calls that do not come from a plugin are denied. A button runs only a tool of the plugin that registered it.
+`set_widget` is registered with `$.tool.register`, so it runs without a permission check. It is hidden from the model, and calls that do not come from a plugin are denied. A button runs only a tool of the plugin that registered it, and a checkbox's `onChanged` runs only the registering plugin's own tool.
