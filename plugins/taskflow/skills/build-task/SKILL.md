@@ -214,7 +214,7 @@ Every pipeline file is session-only, never a repository file:
    `git branch -m "feature/<slug>"`; non-zero exit (branch already exists)
    → stop and report, naming the worktree path for manual cleanup. The new
    worktree has no gitignored files (`node_modules`, `.env`, build
-   output): if the project's docs (root `CLAUDE.md`/README) name an install
+   output): if the project's docs (root `AGENTS.md`/README) name an install
    or setup command, run it there before step 2. The session stays in this
    worktree for the rest of the run; never call `ExitWorktree` — the user
    leaves it with `ExitWorktree` after the PR/MR is merged.

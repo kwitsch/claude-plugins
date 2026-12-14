@@ -100,7 +100,7 @@ for (const [k, v] of [["EXPLORE_PATH", EXPLORE_PATH], ["DRAFT_PATH", DRAFT_PATH]
   if (typeof v !== "string" || !v.startsWith("/")) return { status: "error", stage: "args", error: k + " must be an absolute path" };
 }
 // Availability is decided once in design-task/SKILL.md and threaded in (see
-// taskflow/.claude/rules/workflows.md, "Conditional graphmind path"). Accept the "true" string too — args
+// Accept the "true" string too — args
 // can arrive JSON-string-encoded. A set flag with no absolute REPO_PATH fails
 // loud (an empty project would make graphmind answer from the checkout its MCP
 // server started in — silent wrong-branch results in a worktree).

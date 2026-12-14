@@ -82,7 +82,7 @@ for (const [k, v] of [["SPEC_PATH", SPEC_PATH], ["PLAN_PATH", PLAN_PATH]]) {
   if (typeof v !== "string" || !v.startsWith("/")) return { status: "error", stage: "args", error: k + " must be an absolute path" };
 }
 // Availability is decided once in plan-task/SKILL.md and threaded in
-// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); "true" string accepted for JSON-string args.
+// Accept "true" strings because workflow arguments may be JSON-serialized.
 const REPO = typeof REPO_PATH === "string" ? REPO_PATH.trim() : "";
 const wantGraphmind = GRAPHMIND_AVAILABLE === true || GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");

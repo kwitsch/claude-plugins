@@ -74,7 +74,7 @@ exactly these five bullet lines, each an exact command or the word `none`; every
   `eslint.config.*`, `.golangci.*`, `ruff.toml`, `vitest.config.*`,
   `jest.config.*`, `pytest.ini`), the lockfile (for the package manager), CI
   workflow files (the commands CI actually runs) and the command sections of
-  the repo's `CLAUDE.md` and README.
+  the repo's `AGENTS.md` and README.
 - A configured tool without a script still counts: e.g. `dprint.json` exists
   but there is no `format` script → write the dprint CLI check command.
 - Check commands never modify tracked source files: no `--fix`, no `--write` (Setup and coverage report output are exempt). When

@@ -87,7 +87,7 @@ for (const [k, v] of [["SPEC_PATH", SPEC_PATH], ["PLAN_PATH", PLAN_PATH], ["IMPL
 const PLUGIN_ROOT = A.PLUGIN_ROOT && !A.PLUGIN_ROOT.includes("${") ? A.PLUGIN_ROOT : "";
 
 // Tool availability is detected once in build-task/SKILL.md and threaded in
-// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); the graphmind hint is appended only when it was found (the jev-api hint is always on).
+// The Graphmind hint is conditional and the jev-api hint is always on.
 const REPO = typeof A.REPO_PATH === "string" ? A.REPO_PATH.trim() : "";
 const wantGraphmind = A.GRAPHMIND_AVAILABLE === true || A.GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
