@@ -1,6 +1,6 @@
 {
   "name": "decide",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Asks you about Claude's open questions and tells you when a turn ends, or decides them for you while you are away.",
   "author": {
     "name": "Kwitsch"
@@ -12,7 +12,10 @@
   ],
   "dependencies": [
     "jev-api",
-    "widget-space"
+    {
+      "name": "widget-space",
+      "version": ">=0.9.0"
+    }
   ],
   "types": "./types/decide.d.ts"
 }
