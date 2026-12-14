@@ -2,6 +2,12 @@
 
 Adds widgets from other plugins in three places: the toolbar above the prompt, the statusbar in the status line and the infobar in the prompt hint. `/widgets` lets you switch each place on or off, hide each widget, change their order and right-align widgets with a spacer.
 
+## Install
+
+```text
+/plugin install widget-space@kwitsch-plugins
+```
+
 ## The places
 
 - **Toolbar** (`toolbar`): one row in a thin dim frame directly above the prompt with status texts, buttons and checkboxes, one space apart. Shown by default.
@@ -62,7 +68,7 @@ A checkbox registers the same way, with `checked` and `onChanged` in place of `l
 await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless", input: { scope: "session" } } });
 ```
 
-The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/index.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
+The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `.claude-plugin/types.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
 
 | Field       | Kind             | Rule                                                                                                                                                                                                                                       |
 | ----------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
