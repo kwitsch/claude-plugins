@@ -1,15 +1,20 @@
 {
   "name": "smart-compact",
-  "version": "0.3.1",
+  "displayName": "Smart Compact",
+  "version": "0.3.2",
   "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, on demand from a skill, and warns while the built-in auto-compact is on.",
   "author": {
     "name": "Kwitsch"
   },
+  "homepage": "https://github.com/kwitsch/claude-plugins/tree/main/plugins/smart-compact",
+  "repository": "https://github.com/kwitsch/claude-plugins",
+  "license": "MIT",
   "keywords": [
     "compact",
     "context",
     "cache"
   ],
+  "icon": "./.claude-plugin/icon.png",
   "dependencies": [
     "widget-space"
   ],
