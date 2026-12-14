@@ -4,7 +4,7 @@ Adds widgets from other plugins in three places: the toolbar above the prompt, t
 
 ## The places
 
-- **Toolbar** (`toolbar`): one row directly above the prompt with status texts and buttons, one space apart. Shown by default.
+- **Toolbar** (`toolbar`): one row in a thin dim frame directly above the prompt with status texts and buttons, one space apart. Shown by default.
 - **Statusbar** (`statusbar`): one line of colored status texts under the output of your `statusLine` command. Off by default: turn it on with `Show Statusbar` in `/widgets`.
 - **Infobar** (`infobar`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it. Shown by default.
 - A place is drawn only when it is switched on and has at least one shown widget with content.
@@ -39,13 +39,13 @@ The six built-in widgets count towards the 8 widgets per plugin and the 32 in al
 
 ## Show, hide and order widgets: `/widgets`
 
-`/widgets` opens a side pane with one tab per place: `Toolbar`, `Statusbar` and `Infobar`. The active tab is highlighted. Under the tabs, a checkbox `✔️ Show <Tab>` or `✖️ Show <Tab>` says whether that place is drawn; press it to switch. The toolbar and the infobar are shown by default, the statusbar is not. The tab then lists its widgets in the order they are drawn, one row each: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
+`/widgets` opens a side pane with three areas: `Tabs`, `Settings` and `Widgets`. `Tabs` holds one tab per place: `Toolbar`, `Statusbar` and `Infobar`; the active tab is highlighted. `Settings` holds a checkbox `✔️ Show <Tab>` or `✖️ Show <Tab>` that says whether that place is drawn; press it to switch. The toolbar and the infobar are shown by default, the statusbar is not. `Widgets` lists the active tab's widgets in the order they are drawn, as a table with one row per widget and the arrows aligned in columns: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
 
 - The toggle: `✔️` means shown, `✖️` means hidden. Press it to switch.
 - `↑` and `↓` move the widget one step within its place. At the top or the bottom the arrow is dim and does nothing.
 - The Toolbar and Statusbar tabs also list one `Spacer (widget-space)` row. `✔️` means the spacer is on, `✖️` off (the default); press it to switch. Move it with `↑` and `↓` like a widget: every shown widget after it is drawn at the right edge. Its default slot is the end of the place, so move it up to see an effect. Plugins cannot register, hide or remove it.
 
-`Close` closes the pane. Your choices, the shown places, the hidden widgets, the spacers and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
+Close the pane with its X in the title bar. Your choices, the shown places, the hidden widgets, the spacers and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
 
 ## For plugin authors
 
