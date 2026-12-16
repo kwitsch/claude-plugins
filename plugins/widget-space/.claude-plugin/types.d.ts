@@ -44,6 +44,8 @@ declare module "claude-code" {
       spacers: Array<"toolbar" | "statusbar">;
       /** Whether statusbar widgets are apart by a separator; mirrors $.store "separator". */
       separator: boolean;
+      /** Whether the toolbar row has a round border; mirrors $.store "border". */
+      border: boolean;
       /** The /widgets pane's active tab (session only). */
       tab: WidgetSpaceCategory;
     };
