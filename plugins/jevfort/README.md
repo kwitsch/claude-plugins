@@ -9,6 +9,13 @@ jevfort has no off switch of its own: disable the plugin (`/plugin`, or `claude 
 A port of [nim-f/jev-pilot](https://github.com/nim-f/jev-pilot) 0.5.0 by Code and Bird into this repository's plugin
 layout. jevfort makes no network request of its own: it asks Jev through the request tool of the jev-api plugin.
 
+## Install
+
+```text
+/plugin install jev-api@kwitsch-plugins
+/plugin install jevfort@kwitsch-plugins
+```
+
 ## Requires
 
 The **jev-api** plugin, installed and enabled together with jevfort. jevfort declares it as a plugin dependency, so Claude Code keeps jevfort disabled while jev-api is missing or disabled. jevfort asks Jev only through jev-api's tool `mcp__plugin_jev-api_jev__request` (jev-api 0.8.0 or later, which answers it from its own MCP server and runs Haiku itself): one call, and one request, per decision.

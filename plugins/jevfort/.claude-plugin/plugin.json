@@ -1,10 +1,11 @@
 {
   "name": "jevfort",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "Lets Jev answer simple prompts itself and pick each turn's effort.",
   "author": {
     "name": "Kwitsch"
   },
+  "license": "MIT",
   "keywords": [
     "mods",
     "hooks",
@@ -12,6 +13,7 @@
     "jev",
     "effort"
   ],
+  "icon": "./.claude-plugin/icon.png",
   "dependencies": [
     "jev-api",
     {
