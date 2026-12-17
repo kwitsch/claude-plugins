@@ -1,15 +1,17 @@
 {
   "name": "cc-knowledge",
-  "version": "2.2.8",
+  "version": "2.2.9",
   "description": "Answers questions about Claude Code plugins and helps audit, create, compress, and review them.",
   "author": {
     "name": "Kwitsch"
   },
+  "license": "MIT",
   "keywords": [
     "claude-code",
     "skills",
     "subagents",
     "hooks",
     "reference"
-  ]
+  ],
+  "icon": "./.claude-plugin/icon.png"
 }
