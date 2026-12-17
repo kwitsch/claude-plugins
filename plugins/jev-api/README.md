@@ -4,6 +4,12 @@ Gives Claude one tool, `request`, that asks TypeSafe's **Jev System One** API on
 
 Coming from 0.7: the tool is now served by the plugin's own MCP server. Rename `mcp__jev-api__request` to `mcp__plugin_jev-api_jev__request` in plugins, agents, skills and permission rules. The `timeout` and `overflow` options are gone: the defaults below apply, and a call sets its own `timeout` or `overflow`. Restart Claude Code after updating: the engine cannot unregister a tool, so a session that keeps running can still list the old tool, and a call to it fails.
 
+## Install
+
+```text
+/plugin install jev-api@kwitsch-plugins
+```
+
 ## Requirements
 
 - **Node 22 or later** on the `PATH` of Claude Code's environment: the server runs on it (there is no fallback), and the bundled AI SDK packages require it.
