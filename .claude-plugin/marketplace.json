@@ -55,16 +55,6 @@
       "category": "productivity"
     },
     {
-      "name": "graphmind-helper",
-      "source": "./plugins/graphmind-helper",
-      "category": "productivity"
-    },
-    {
-      "name": "statusbar",
-      "source": "./plugins/statusbar",
-      "category": "productivity"
-    },
-    {
       "name": "smart-compact",
       "source": "./plugins/smart-compact",
       "category": "productivity"
