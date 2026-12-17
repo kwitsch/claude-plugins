@@ -1,7 +1,7 @@
 {
   "name": "smart-compact",
   "displayName": "Smart Compact",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, on demand from a skill, and warns while the built-in auto-compact is on.",
   "author": {
     "name": "Kwitsch"
