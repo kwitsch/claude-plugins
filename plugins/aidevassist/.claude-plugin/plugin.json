@@ -1,0 +1,14 @@
+{
+  "name": "aidevassist",
+  "version": "0.1.0",
+  "description": "Connects Claude Code to the local aidevassist daemon for code exploration and delegated work.",
+  "author": {
+    "name": "Kwitsch"
+  },
+  "license": "MIT",
+  "keywords": [
+    "delegation",
+    "exploration",
+    "mcp"
+  ]
+}

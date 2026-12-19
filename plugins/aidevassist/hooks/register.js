@@ -1,0 +1,1 @@
+const register=_on=>{};export{register};
