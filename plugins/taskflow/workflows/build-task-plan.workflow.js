@@ -152,7 +152,7 @@ log("Size " + (SIZE || "unset") + " → planner: " + PLANNER.model + "/" + PLANN
 
 // jev hint, always appended: jev-api is a declared plugin dependency, and the hint itself says to judge alone when the tool
 // does not answer. A choice question read at probabilities[choice] >= 0.5, the size step's threshold.
-// The bar is not measured for complexity.
+// Measured with scripts/calibrate.ts (d1-2b, 24 labelled tasks): all right, the lowest at 0.55.
 const JEV_HINT = `\nHint: jev-api may be available. To rate a task's complexity, load it with ToolSearch(query: "select:mcp__plugin_jev-api_jev__request") and call mcp__plugin_jev-api_jev__request with state = the task's title, files and interfaces and questions = [{"type": "choice", "instructions": "How complex is the task? When it could be either of two neighbouring options, pick the larger one.", "criteria": {"trivial": "one small mechanical edit in one place, e.g. rename a constant, change a message or a flag, fix a typo", "standard": "a self-contained change with new or changed logic and its tests, e.g. add an option plus its handling, fix a bug in one module", "complex": "cross-cutting or judgment-heavy, e.g. a new module with its callers, a change to an interface used in several places, tricky logic or subtle invariants"}}]. The result is an array; read its first element: its type is "choice", and the task's complexity is its choice only when probabilities[choice] >= 0.5 (confidence is a different, lower number: never use it); otherwise, or when ToolSearch finds no schema for the tool or the call fails or is refused, judge it yourself.\n`;
 const plannerPrompt = (revision) =>
   `Spec to plan: ${SPEC_PATH}

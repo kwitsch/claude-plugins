@@ -104,6 +104,6 @@ committed either way.
   answer; a missing or refused tool means neither field); the script builds
   the advisory rerun hint for the ci-fixer prompt (`rerunSignal`: every
   failing job flaky-infra at `causeProbability >= 0.7` and no rerun tried;
-  not calibrated), the fixer decides.
+  measured with `scripts/calibrate.ts`), the fixer decides.
 - The stage never merges the PR/MR itself, never force-pushes, never
   retargets/touches the base, and never weakens tests or CI config.

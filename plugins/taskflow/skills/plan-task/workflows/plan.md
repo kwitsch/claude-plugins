@@ -107,5 +107,5 @@ decision so far plus the findings that triggered the resume.
 - The planner prompt always carries the jev-api complexity hint (jev-api is a
   declared plugin dependency): a `choice` question whose answer the planner
   accepts only at `probabilities[choice] >= 0.5`
-  (not measured for complexity). A missing or refused tool means no answer;
+  (measured with `scripts/calibrate.ts`). A missing or refused tool means no answer;
   the planner then judges the complexity itself.

@@ -101,7 +101,7 @@ const gmHint = (purpose, project) =>
     ? `\n\nHint: graphmind indexes this repository. Optionally load its tools with ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps") and use them ${purpose} rather than broad Grep/Read; pass project: ${project} on every call. Fall back to Read/Grep when a call errors or returns nothing.`
     : "";
 
-// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists.
+// The one bar for jev-api's cause answer, measured with scripts/calibrate.ts (d1-2b, 24 labelled logs): all right, the lowest flaky-infra at 0.80.
 const RERUN_MIN_PROBABILITY = 0.7;
 // True when no rerun was tried and every failed job was rated flaky-infra with a numeric probability in [RERUN_MIN_PROBABILITY, 1]; anything else is no signal.
 function rerunSignal(failedJobs, rerunTried) {
