@@ -40,7 +40,7 @@ Without jev-api's request tool in a session (for example denied by a permission 
 
 ## Debug log
 
-With `claude --debug` (or `--debug-file`) jevfort writes one line per effort decision, for example `[jevfort] $.ui.log (to debug): effort claude-opus-5-5: session medium → low · mechanical (score 0.15)`: the model, the session effort, the effort jevfort chose, and where it came from (`jev` with its score, `mechanical`, `held` on Haiku/Fable, or why Jev gave none). With `stepEffort` a later Opus/Sonnet step adds its own line with a `step <n> ·` prefix before the source, for example `effort claude-opus-5-5: session high → low · step 1 · jev (score 0.20)`. It is the only line jevfort logs; nothing goes to the status line.
+With `claude --debug` (or `--debug-file`) jevfort writes one line per effort decision, for example `[jevfort] $.ui.log (to debug): effort claude-opus-5-5: session medium → low · mechanical (score 0.15)`: the model, the session effort, the effort jevfort chose, and where it came from (`jev` with its score, `mechanical`, `held` on Haiku/Fable, or why Jev gave none). With `stepEffort` a later Opus/Sonnet step adds its own line with a `step <n> ·` prefix before the source, for example `effort claude-opus-5-5: session high → low · step 1 · jev (score 0.20)`. A model behind Jev that jevfort has no thresholds for adds `model <name> not calibrated, bypass off`: the effort is then estimated with the thresholds of `d1-2b`, and Jev answers no prompt itself. Calibrated are `d1-2b`, `d1-3b` and the Haiku fallback. It is the only line jevfort logs; nothing goes to the status line.
 
 ## Effort band
 
