@@ -1,6 +1,6 @@
 {
   "name": "aidevassist",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connects Claude Code to the local aidevassist daemon for code exploration and delegated work.",
   "author": {
     "name": "Kwitsch"
