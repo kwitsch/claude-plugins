@@ -1,6 +1,6 @@
 {
   "name": "aidevassist",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Connects Claude Code to the local aidevassist daemon for code exploration and delegated work.",
   "author": {
     "name": "Kwitsch"
@@ -10,5 +10,13 @@
     "delegation",
     "exploration",
     "mcp"
-  ]
+  ],
+  "userConfig": {
+    "commitCheck": {
+      "type": "boolean",
+      "title": "Check commit messages",
+      "description": "After each git commit by Claude, ask the decision model whether the message describes the diff, and tell Claude if it does not. Sends the message and up to 8,000 characters of text to the configured decision backend, one decision per commit. Needs the aidevassist binary 0.3.0.",
+      "default": false
+    }
+  }
 }
