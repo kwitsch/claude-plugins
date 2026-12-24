@@ -4,7 +4,7 @@ Every implementer here works in the place `direct`, with the work branch as `BRA
 
 ## 1. Review of the branch
 
-Start `aidevassist:reviewer` in mode `branch`, as many as the size asks for, in one message. Each gets its perspectives, the checkout, the diff base, the path of the spec, and `changed` and `coverage` of the final gate.
+Start `aidevassist:reviewer` in mode `branch`, as many as the size asks for, in one message. Each gets its perspectives, the checkout, the diff base, the path of the spec, and `changed` and `coverage` of the final gate. When documents were committed, tell each reviewer to leave `<docs>` out of the review: they were reviewed before.
 
 ## 2. Place of the findings
 
@@ -40,7 +40,7 @@ If `HEAD` is not the `head` of the last green gate, run a new one as in "Running
 Skip this if the user asked for no pull request. The branch must not be the base branch.
 
 1. `git push -u origin <branch>`. Report a rejected push, never force it.
-2. Write `<run>/pr.md` in the language and by the conventions of the repository: what changed and why, tests and gate results, assumptions, open findings. All of this text stands between `<!-- aidevassist-build -->` and `<!-- /aidevassist-build -->`, also for a new request.
+2. Write `<run>/pr.md` in the language and by the conventions of the repository: what changed and why, tests and gate results, assumptions, open findings. When documents were committed, it names `<docs>`. All of this text stands between `<!-- aidevassist-build -->` and `<!-- /aidevassist-build -->`, also for a new request.
 3. GitHub: `gh pr view <branch> --json number,state,url,body`. An open pull request gets `gh pr edit <number> --body-file <run>/pr.md`; otherwise `gh pr create --base <base branch> --head <branch> --title '<title>' --body-file <run>/pr.md`.
    GitLab: the same through `glab api` on `projects/:id/merge_requests`, with `-F description=@<run>/pr.md`: look with `?source_branch=<branch>&state=opened`, then `-X PUT` on its `iid`, or `-X POST` with `source_branch`, `target_branch` and `-f title='<title>'`.
    The title always stands in single quotes, and a single quote in it is written as `'\''`; in double quotes the shell would run parts of it.

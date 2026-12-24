@@ -70,11 +70,26 @@ Name the first missing daemon tool once, with its message and `/aidevassist:setu
 4. Note the checkout (`git rev-parse --show-toplevel`) and the branch.
 5. The diff base is one value: `origin/<base branch>`, or the local base branch without a remote. The review diff, `triage` and the impact lens use it. It says what the pull request changes and is not the gate base.
 
-Run files lie in `<run>` = `<scratchpad>/aidevassist-build/<slug>/`, with the scratchpad the system prompt names; without one, in the directory that `mktemp -d -t aidevassist-build-XXXXXX` prints. The slug is the branch name without its type prefix. Nothing of it is committed.
+Run files lie in `<run>` = `<scratchpad>/aidevassist-build/<slug>/`, with the scratchpad the system prompt names; without one, in the directory that `mktemp -d -t aidevassist-build-XXXXXX` prints. The slug is the branch name without its type prefix. Only copies of `design.md`, `spec.md` and `plan.md` are ever committed, and only when `build.docs_dir` has a value.
 
 - `design.md`, `spec.md` (designer), `plan.md` (planner)
-- `run.md` (you): size, checkout, branch, base branch, diff base, baseline head, gate base, coverage report; tasks with status, commit and, in a parallel wave, `BRANCH` and `ROOT`; decisions, assumptions, fallbacks, open findings. Update it after every step, and read it again after a compaction.
+- `run.md` (you): size, checkout, branch, base branch, diff base, baseline head, gate base, coverage report, `<docs_dir>`, `<docs>` and the commit of the documents; tasks with status, commit and, in a parallel wave, `BRANCH` and `ROOT`; decisions, assumptions, fallbacks, open findings. Update it after every step, and read it again after a compaction.
 - `test-<task id>.txt` (implementer), `verify-<label>.json`, `.err` and `.exit`, `pr.md` (you)
+
+Then, with the branch or worktree entered, read `build.docs_dir` once per run, at the top of the checkout. The first command creates `<run>`:
+
+```bash
+mkdir -p "<run>"
+"$HOME/.local/bin/aidevassist" config show --project . 2> "<run>/config.err" | cut -f1,2 | grep '^build\.docs_dir'; wc -c < "<run>/config.err"
+```
+
+The command names no format, because 0.4.0 knows none. The line with the key is the key, a tab and the value; the last line is the byte count of `config.err`. In this order:
+
+1. No byte count, or not `0`: fallback. The report points to `aidevassist config show --project .`. Never read, print or quote `config.err`: its messages can hold keys and values of the project file.
+2. No line with the key (so with 0.4.0), or nothing after the tab: the storing is off, which is no fallback.
+3. Otherwise the value is `<docs_dir>`.
+
+A fallback of the documents: the run goes on, they stay only in `<run>`, and the report names this with its reason.
 
 ## Step 2: design
 
@@ -115,3 +130,5 @@ Read [implement.reference.md](implement.reference.md) now and follow it. When it
 ## Step 7: report
 
 Size; waves and tasks with status, model and commit; gates with their checks, a `skipped` one called skipped; findings fixed and open; assumptions; fallbacks; worktrees that stay; pull request and CI. Say that merging is up to the user.
+
+Name the place of the documents: `<docs>` with its commit, or `<run>`; also when the run stopped.

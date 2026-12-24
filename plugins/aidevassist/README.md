@@ -12,7 +12,7 @@ Connects Claude Code to the local `aidevassist` daemon.
 - MCP server `aidevassist` (started as `aidevassist mcp`).
 - The skill `/aidevassist:setup`: checks the installation, explains the main configuration keys and changes one on request.
 - The skill `/aidevassist:explore <question>`: answers a question about the code with the tool `explore`, reading only the places it returns.
-- The skill `/aidevassist:build <task>`: takes a task through design, spec, plan, implementation and review to a pull request and watches its CI. It asks about open design questions and for the acceptance of the design, and it never merges.
+- The skill `/aidevassist:build <task>`: takes a task through design, spec, plan, implementation and review to a pull request and watches its CI. It asks about open design questions and for the acceptance of the design, and it never merges. When the configuration key `build.docs_dir` names a directory relative to the repository root, it also commits copies of `design.md`, `spec.md` and `plan.md` below it; empty, the default, means off. The key needs an `aidevassist` binary newer than 0.4.0.
 - The subagent `aidevassist:scout`: answers such a question outside the main conversation, read-only and on a small model, and returns a conclusion with locations.
 - Four subagents that only `/aidevassist:build` uses: `aidevassist:designer` writes the design and the spec, `aidevassist:planner` the plan, `aidevassist:implementer` implements one task or fixes findings, and `aidevassist:reviewer` reviews without changing anything.
 - A hook for the tool `advise` (a second opinion from a stronger model, off by default): it tells the daemon which session and model ask. The hook runs only for that tool.

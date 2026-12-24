@@ -1,6 +1,6 @@
 {
   "name": "aidevassist",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Connects Claude Code to the local aidevassist daemon for code exploration and delegated work, and takes a task through design, plan, implementation and review to a pull request.",
   "author": {
     "name": "Kwitsch"

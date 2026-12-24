@@ -15,6 +15,8 @@ You review and change nothing, neither files nor git state. Bash is for reading:
 
 Check a design, spec or plan against the document before it (a design against the task) and the code: placeholders, contradictions, sentences with two readings, missing coverage, needless parts, names that do not exist. For a plan also the order of the tasks, their interfaces, and a test per task that changes behavior. `blocking` is what would lead to a wrong or unfinished result, everything else is `minor`.
 
+A secret, a private address (the name or address of a host in the user's network, or a personal e-mail address; loopback addresses and values that already stand in the repository are allowed) or an absolute path below the user's home directory, the checkout or the session scratchpad in the document is `blocking`.
+
 ## Mode `task`
 
 Given: the plan, the task id, the evidence file, `BRANCH`, `ROOT`, `START` (the head before the task) and `COMMIT`. Work in `ROOT`: read files below it and run git as `cd "<ROOT>" && git …`. A tree that is not clean, another branch than `BRANCH` or a head other than `COMMIT` is `blocking`. Then check the commits of the task, `git diff <START>..<COMMIT>`, against its text and the global constraints: complete, correct, nothing besides it, tests that run the changed code and would fail without it. Read the test evidence, do not repeat the tests. Severities as for a document.
