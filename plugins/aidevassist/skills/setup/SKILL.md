@@ -14,7 +14,7 @@ Call the binary as `"$HOME/.local/bin/aidevassist"`, the path the plugin uses.
 
 ## Check
 
-1. `version`. If the binary is missing or older than 0.3.0, tell the user to run this in a terminal, and stop:
+1. `version`. If the binary is missing or older than 0.4.0, tell the user to run this in a terminal, and stop:
    `curl -fsSL https://github.com/kwitsch/aidevassist/releases/latest/download/install.sh | bash`
 2. `config check`. Each line is a finding:
    - `missing`: the key needs a value from the user. Go on.

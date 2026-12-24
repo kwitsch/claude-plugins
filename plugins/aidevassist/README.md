@@ -4,7 +4,7 @@ Connects Claude Code to the local `aidevassist` daemon.
 
 ## Requirements
 
-- The `aidevassist` binary 0.3.0 or newer at `~/.local/bin/aidevassist`, installed with the install script of [kwitsch/aidevassist](https://github.com/kwitsch/aidevassist).
+- The `aidevassist` binary 0.4.0 or newer at `~/.local/bin/aidevassist`, installed with the install script of [kwitsch/aidevassist](https://github.com/kwitsch/aidevassist).
 - Linux with a systemd user manager.
 
 ## What it adds
@@ -12,7 +12,9 @@ Connects Claude Code to the local `aidevassist` daemon.
 - MCP server `aidevassist` (started as `aidevassist mcp`).
 - The skill `/aidevassist:setup`: checks the installation, explains the main configuration keys and changes one on request.
 - The skill `/aidevassist:explore <question>`: answers a question about the code with the tool `explore`, reading only the places it returns.
+- The skill `/aidevassist:build <task>`: takes a task through design, spec, plan, implementation and review to a pull request and watches its CI. It asks about open design questions and for the acceptance of the design, and it never merges.
 - The subagent `aidevassist:scout`: answers such a question outside the main conversation, read-only and on a small model, and returns a conclusion with locations.
+- Four subagents that only `/aidevassist:build` uses: `aidevassist:designer` writes the design and the spec, `aidevassist:planner` the plan, `aidevassist:implementer` implements one task or fixes findings, and `aidevassist:reviewer` reviews without changing anything.
 - A hook for the tool `advise` (a second opinion from a stronger model, off by default): it tells the daemon which session and model ask. The hook runs only for that tool.
 - A hint at the start of a session when that binary is missing or older than the plugin needs.
 - A hint, once per session, that the tool `explore` answers a search across the repository in one call. Claude gets it with the result of its first broad search (`rg`, `grep -r`, `find`, Grep, Glob) or when an exploring subagent starts. No search is blocked or changed.
